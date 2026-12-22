@@ -29,12 +29,17 @@
   R.look = function () {
     var pal = Object.keys(NC.PALETTES).map(function (k) {
       var p = NC.PALETTES[k];
-      return '<button class="pal' + (S().palette === k ? ' on' : '') + '" data-pal="' + k + '" style="background:linear-gradient(135deg,' + p.bg + ',' + NC.rgba(p.p, 0.25) + ')"><div class="dots"><i style="background:' + p.p + ';box-shadow:0 0 10px ' + p.p + '"></i><i style="background:' + p.a + '"></i><i style="background:' + p.d + '"></i></div><b>' + p.name + '</b></button>';
+      var bgs = p.wall ? 'linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15)),url(' + p.wall + ') center/cover' : 'linear-gradient(135deg,' + p.bg + ',' + NC.rgba(p.p, 0.25) + ')';
+      if (p.tex === 'leather') bgs = 'linear-gradient(135deg,#3a3836,#161514)';
+      return '<button class="pal' + (S().palette === k ? ' on' : '') + '" data-pal="' + k + '" style="background:' + bgs + '"><div class="dots"><i style="background:' + p.p + ';box-shadow:0 0 10px ' + p.p + '"></i><i style="background:' + p.a + '"></i><i style="background:' + p.d + '"></i></div><b>' + p.name + '</b></button>';
     }).join('');
     var cols = [['p', 'Primary glow'], ['a', 'Accent'], ['d', 'Danger / alerts'], ['ok', 'Good / live'], ['bg', 'Background'], ['tx', 'Text']].map(function (c) {
       return row(c[1], S().colors[c[0]], '<button class="swatch" data-col="' + c[0] + '" style="background:' + S().colors[c[0]] + ';box-shadow:0 0 14px ' + S().colors[c[0]] + '"></button>');
     }).join('');
     return sec('PALETTE', '<div class="pal-grid">' + pal + '</div>') + sec('CUSTOM COLOURS', cols, 'Tap a swatch to fine-tune any colour. Choosing a palette above resets these.') +
+      sec('BACKGROUND IMAGE', row('Background', S().colors.wall ? 'This theme has its own wallpaper' : 'Use a picture from the head unit', opts('wall.mode', [['theme', 'Theme'], ['custom', 'My picture'], ['none', 'None']])) +
+        row('Choose a picture', 'Any image on the unit (USB, SD card, Downloads…)', btn('CHOOSE…', 'pickWall')) +
+        row('Darken image', 'Keeps panels readable', rng('wall.dim', 0, 0.8, 0.02, '%')) + row('Embers & sparks', 'Animated particles on themes that have them', tog('wall.fx'))) +
       sec('EFFECTS', row('Glow intensity', '', rng('glow', 0.3, 1.6, 0.05, 'x')) + row('Scanlines', 'Subtle CRT texture', tog('scanlines')) + row('Speed-reactive grid', 'Background grid scrolls with your speed', tog('motionGrid')) +
         row('Performance', 'Balanced = 30 fps, best for PX5', opts('perf', [['smooth', 'Smooth'], ['balanced', 'Balanced'], ['lite', 'Lite']]))) +
       sec('NIGHT MODE', row('Night mode', 'Auto follows local sunset/sunrise', opts('night.mode', [['auto', 'Auto'], ['on', 'Always'], ['off', 'Off']])) + row('Night dimming', '', rng('night.dim', 0, 0.6, 0.02, '%')) + row('24-hour clock', '', tog('clock24')));
@@ -87,7 +92,8 @@
     return sec('PRESETS (FM)', ps, 'Hold a preset on the Radio panel to save the current station. Tapping a preset seeks until that frequency is reached.') +
       sec('HEAD UNIT', row('Radio app', 'Microntek stock radio', appPick('radio.pkg')) + row('Start radio in background', 'Briefly opens Radio to power it on, then returns home', tog('radio.bgStart')) +
         row('Seek ▶ key code', 'PX5: 300 · older firmware: 46', num('radio.seekNext', 1, 1, 999) + btn('TEST', 'seekNext')) + row('Seek ◀ key code', 'PX5: 299 · older firmware: 45', num('radio.seekPrev', 1, 1, 999) + btn('TEST', 'seekPrev')),
-        'The tuning knob is handled by the unit itself and keeps working while the radio plays; the panel follows it live.');
+        'The tuning knob is handled by the unit itself and keeps working while the radio plays; the panel follows it live.') +
+      sec('RDS & DIAGNOSTICS', row('Radio diagnostics', 'Shows what the radio and the car service report — RDS appears automatically when the firmware shares it', btn('SHOW', 'radioDiag')));
   };
   R.keys = function () {
     var M = S().keys.map, acts = [['playpause', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['dialnext', 'Next dial page'], ['radio', 'Open radio panel'], ['music', 'Music button'], ['home', 'Go home'], ['none', 'Ignore']];
@@ -150,7 +156,7 @@
   }
   function rebuildAfter(path) {
     if (/^(halves|dial\.pages|shortcuts)/.test(path)) NC.emit('rebuild');
-    if (/^(colors|glow|scanlines|perf|night)/.test(path)) NC.applyLook();
+    if (/^(colors|glow|scanlines|perf|night|wall)/.test(path)) { NC.applyLook(); NC.wall.sync(); }
     if (path === 'fullscreen') NC.call('setFullscreen', S().fullscreen ? '1' : '0');
     if (path === 'keys' || /^keys|^radio\.seek/.test(path)) pushKeys();
   }
@@ -208,7 +214,7 @@
       if (op && d.v != null) { var v = d.v; if (v === 'true' || v === 'false') v = v === 'true'; set(op, v); rebuildAfter(op); render(); return; }
       var nm = t.closest('[data-num]');
       if (nm && d.d) { var nd = nm.dataset, step = +nd.step, nv = Math.round((get(nd.num) + step * +d.d) / step) * step; nv = NC.clamp(+nv.toFixed(3), +nd.min, +nd.max); set(nd.num, nv); rebuildAfter(nd.num); render(); return; }
-      if (d.pal) { S().palette = d.pal; S().colors = NC.deep(NC.PALETTES[d.pal]); NC.save(); NC.applyLook(); render(); return; }
+      if (d.pal) { S().palette = d.pal; S().colors = NC.deep(NC.PALETTES[d.pal]); S().wall = S().wall || {}; if (S().colors.wall && (S().wall.mode === 'none' || (S().wall.mode === 'custom' && !S().wall.v))) S().wall.mode = 'theme'; if (d.pal === 'fireice') S().intro.style = 'reveal'; NC.save(); NC.applyLook(); NC.wall.sync(); render(); return; }
       if (d.col) { colorPicker(d.col); return; }
       if (d.pick) { pickApp('CHOOSE APP', function (pkg) { set(d.pick, pkg); rebuildAfter(d.pick); render(); }); return; }
       if (d.dtog) { var P = S().dial.pages, i = P.indexOf(d.dtog); if (i >= 0) { if (P.length > 1) P.splice(i, 1); } else P.push(d.dtog); NC.save(); NC.emit('rebuild'); render(); return; }
@@ -234,6 +240,16 @@
   }
   function act(a, el) {
     if (a === 'introPreview') { NC.overlay.close(); NC.intro.play(null, function () { NC.settings.open('intro'); }); return; }
+    if (a === 'pickWall') { if (NC.call('pickWallpaper') == null) NC.toast('palette', 'Only on the head unit', 'Picking a picture works in the Android app', 'a'); }
+    if (a === 'radioDiag') {
+      var dg = NC.callJ('radioDiag') || {}, lines = (dg.radio || []).concat(['— car service —']).concat(dg.carLog || []);
+      var m = $('#modal'), b = $('#modalBox');
+      b.innerHTML = '<h3>RADIO DIAGNOSTICS</h3><p class="note" style="font-size:1.5rem;margin-bottom:1rem">Car service: ' + (dg.car ? 'connected' : 'not available') + ' · active source: <b>' + NC.esc(dg.av || '?') + '</b><br>Tune the radio, then press REFRESH. Screenshot this list if the station name doesn\'t show.</p>' +
+        '<pre style="font-size:1.25rem;white-space:pre-wrap;max-height:50vh;overflow:auto;background:rgba(0,0,0,.4);padding:1rem;border-radius:1rem">' + NC.esc(lines.join('\n') || '(nothing received yet)') + '</pre>' +
+        '<div class="modal-btns"><button class="btn-neon" data-x="r">REFRESH</button><button class="btn-neon solid" data-x="c">CLOSE</button></div>';
+      m.classList.remove('hidden'); b.onclick = function (e) { var x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'r') act('radioDiag'); else m.classList.add('hidden'); };
+      return;
+    }
     if (a === 'permMic') NC.call('perm', 'mic');
     if (a === 'permNotif') NC.call('perm', 'notif');
     if (a === 'permLoc') NC.call('perm', 'loc');

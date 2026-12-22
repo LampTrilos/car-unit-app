@@ -30,6 +30,7 @@ public class App extends Application {
     public MediaHub media;
     public KeyRouter keys;
     public VizTap viz;
+    public MtcCar car;
 
     /** "cold" after process start, "wake" after the screen comes back on, consumed by the UI. */
     public volatile String pendingWake = "cold";
@@ -48,11 +49,13 @@ public class App extends Application {
         media = new MediaHub(this);
         keys = new KeyRouter(this);
         viz = new VizTap();
+        car = new MtcCar(this);
 
         radio.register();
         bt.register();
         keys.register();
         keys.loadFromPrefs();
+        car.start();             // PX5: keys + active-source info from the Microntek car service
         gps.start();
         media.start();
 

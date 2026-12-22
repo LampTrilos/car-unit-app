@@ -103,6 +103,10 @@ public class Bridge {
     /* ---------------- radio ---------------- */
     @JavascriptInterface public String radio() { return app.radio.stateJson(); }
     @JavascriptInterface public String radioCmd(String c) { app.radio.command(c); return "1"; }
+    /** What the radio and the car service have been saying — helps find RDS field names on a given firmware. */
+    @JavascriptInterface public String radioDiag() {
+        try { return app.car.info().put("radio", app.radio.logJson()).put("carLog", app.car.logJson()).toString(); } catch (Exception e) { return "{}"; }
+    }
 
     /* ---------------- bluetooth phone ---------------- */
     @JavascriptInterface public String bt() { return app.bt.stateJson(); }
@@ -138,6 +142,9 @@ public class Bridge {
             return ni != null && ni.isConnected() ? "1" : "0";
         } catch (Exception e) { return "1"; }
     }
+
+    /** Opens the system picker; the chosen image is copied in-app and announced as native:wallpaper. */
+    @JavascriptInterface public String pickWallpaper() { act.pickWallpaper(); return "1"; }
 
     @JavascriptInterface public String wake() { String w = app.pendingWake; app.pendingWake = ""; return w == null ? "" : w; }
 

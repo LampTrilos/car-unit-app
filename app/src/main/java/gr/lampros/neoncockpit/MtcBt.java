@@ -44,6 +44,8 @@ public class MtcBt {
     private final Map<String, String> names = new HashMap<>();      // phoneKey → contact name
     private long bookAt;
     private boolean avPlaying;
+    private final List<String> incoming = new ArrayList<>();   // phonebook_record lines during a sync
+    private boolean syncAsked;
 
     MtcBt(Context c) { ctx = c; }
 
@@ -58,11 +60,17 @@ public class MtcBt {
                     String n = i.getStringExtra("phone_number");
                     if (n != null) num = n;
                     if (hf <= 1) talk = 0;
-                    if (hf >= 1 && names.isEmpty()) loadPhonebook(true);
+                    if (hf == 0) { syncAsked = false; }
+                    if (hf >= 1 && names.isEmpty()) ensurePhonebook();
                 }
+                if (i.hasExtra("phonebook_record")) { synchronized (incoming) { incoming.add(String.valueOf(i.getStringExtra("phonebook_record"))); } }
                 if (i.hasExtra("talking_time")) talk = i.getIntExtra("talking_time", talk);
                 if (i.hasExtra("connected_mac")) mac = String.valueOf(i.getStringExtra("connected_mac"));
-                if (i.hasExtra("phonebook_end")) loadPhonebook(true);
+                if (i.hasExtra("phonebook_end")) {
+                    List<String> got; synchronized (incoming) { got = new ArrayList<>(incoming); incoming.clear(); }
+                    if (!got.isEmpty()) setNames(got);
+                    loadPhonebook(true);
+                }
                 App.get().push("bt", stateJson());
             }
         }, f);
@@ -77,7 +85,7 @@ public class MtcBt {
                     @Override public void onServiceConnected(ComponentName n, IBinder b) {
                         binder = b;
                         try { hf = callByte(T_GET_BT_STATE); av = callByte(T_GET_AV_STATE); } catch (Exception ignored) { }
-                        loadPhonebook(false);
+                        if (hf >= 1) ensurePhonebook(); else loadPhonebook(false);
                     }
                     @Override public void onServiceDisconnected(ComponentName n) { binder = null; }
                 }, Context.BIND_AUTO_CREATE);
@@ -110,13 +118,43 @@ public class MtcBt {
     private synchronized void loadPhonebook(boolean force) {
         if (!force && System.currentTimeMillis() - bookAt < 600_000 && !names.isEmpty()) return;
         List<String> pb = callList(T_PHONEBOOK);
-        if (pb == null) return;
+        if (pb == null || pb.isEmpty()) { if (names.isEmpty()) loadCache(); return; }
         bookAt = System.currentTimeMillis();
-        names.clear();
+        setNames(pb);
+    }
+
+    /** Names from "name^number" records; cached per phone so they show instantly next time. */
+    private synchronized void setNames(List<String> pb) {
+        Map<String, String> m = new HashMap<>();
         for (String rec : pb) {
             String[] p = rec.split("\\^");
-            if (p.length >= 2) names.put(Util.phoneKey(p[1]), p[0].trim().replaceAll(" +", " "));
+            if (p.length >= 2 && !p[0].trim().isEmpty()) m.put(Util.phoneKey(p[1]), p[0].trim().replaceAll(" +", " "));
         }
+        if (m.isEmpty()) return;
+        names.clear(); names.putAll(m);
+        try {
+            JSONObject o = new JSONObject();
+            for (Map.Entry<String, String> e : m.entrySet()) o.put(e.getKey(), e.getValue());
+            App.get().prefs.edit().putString("pb_" + cacheKey(), o.toString()).putString("pb_last", o.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    private synchronized void loadCache() {
+        try {
+            String s = App.get().prefs.getString("pb_" + cacheKey(), null);
+            if (s == null) s = App.get().prefs.getString("pb_last", null);
+            if (s == null) return;
+            JSONObject o = new JSONObject(s);
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) { String k = it.next(); names.put(k, o.getString(k)); }
+        } catch (Exception ignored) { }
+    }
+    private String cacheKey() { return mac == null || mac.isEmpty() ? "last" : mac.replace(":", ""); }
+
+    /** Phone connected and we know no names yet: use the cache, then ask the module to pull the phonebook (PBAP). */
+    private void ensurePhonebook() {
+        loadPhonebook(true);
+        if (names.isEmpty() && !syncAsked && binder != null) { syncAsked = true; callVoid(T_SYNC_PHONEBOOK, null); }
     }
     private String nameOf(String number) { synchronized (this) { return names.get(Util.phoneKey(number)); } }
 
@@ -214,7 +252,7 @@ public class MtcBt {
             case "music_toggle": callVoid(T_AV_PLAY_PAUSE, null); avPlaying = !avPlaying; break;
             case "music_next": callVoid(T_AV_NEXT, null); break;
             case "music_prev": callVoid(T_AV_PREV, null); break;
-            case "sync": callVoid(T_SYNC_PHONEBOOK, null); break;
+            case "sync": syncAsked = true; callVoid(T_SYNC_PHONEBOOK, null); break;
             default: break;
         }
     }

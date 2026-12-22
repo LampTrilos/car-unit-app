@@ -220,9 +220,52 @@
     }
   }
 
-  var STY = { synthwave: synthwave, sweep: sweep, hud: hud, neon: neon };
-  var TEXT_POS = { synthwave: '71%', sweep: '80%', hud: '76%', neon: '66%' };
-  NC.INTRO_STYLES = [['synthwave', 'Synthwave road'], ['sweep', 'Gauge sweep'], ['hud', 'HUD boot'], ['neon', 'Neon trace']];
+  /* ---------- 5. WALLPAPER REVEAL ---------- */
+  var embers = [];
+  for (var e = 0; e < 90; e++) embers.push([Math.random(), Math.random(), 0.4 + Math.random() * 0.8, Math.random() * 6.28, Math.random()]);
+  function reveal(c, w, h, p, sec) {
+    var C = NC.col, has = NC.wall && NC.wall.active();
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    var z = 1.38 - 0.34 * eo(seg(p, 0, 0.85)), light = eo(seg(p, 0.02, 0.4));
+    var m = null;
+    if (has) {
+      m = NC.wall.cover(w, h, z, 0.5, 0.42);
+      c.globalAlpha = light; c.drawImage(NC.wall.img(), m.x, m.y, m.w, m.h); c.globalAlpha = 1;
+    } else {   // no image: fire on the left, frost on the right
+      var gl = c.createLinearGradient(0, 0, w, 0);
+      gl.addColorStop(0, NC.rgba(C.a, 0.55 * light)); gl.addColorStop(0.5, 'rgba(20,10,30,' + light + ')'); gl.addColorStop(1, NC.rgba(C.p, 0.45 * light));
+      c.fillStyle = gl; c.fillRect(0, 0, w, h);
+    }
+    // embers rising from the lower left
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < embers.length; i++) {
+      var E = embers[i], t = (sec * E[2] * 0.35 + E[4]) % 1, x = (E[0] * 0.55 + Math.sin(sec * 1.3 + E[3]) * 0.02) * w, y = h * (1.05 - t * 1.1);
+      var a = Math.sin(Math.PI * t) * light * (0.6 + 0.4 * Math.sin(sec * 8 + E[3])), r = (1.2 + E[2] * 2) * (h / 600);
+      var g = c.createRadialGradient(x, y, 0, x, y, r * 4); g.addColorStop(0, 'rgba(255,215,140,' + a + ')'); g.addColorStop(0.4, 'rgba(255,110,25,' + (0.55 * a) + ')'); g.addColorStop(1, 'rgba(255,50,0,0)');
+      c.fillStyle = g; c.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+    }
+    // the light flares (at the staff on the theme image, otherwise right of centre)
+    var fl = seg(p, 0.38, 0.62), fpos = has && NC.S.colors.fx === 'embers' ? m.at(0.686, 0.278) : [w * 0.7, h * 0.32];
+    if (fl > 0) {
+      var amp = Math.sin(Math.PI * fl), R = h * (0.08 + 0.9 * eo(fl));
+      var gf = c.createRadialGradient(fpos[0], fpos[1], 0, fpos[0], fpos[1], R);
+      gf.addColorStop(0, 'rgba(255,255,255,' + (0.95 * amp) + ')'); gf.addColorStop(0.15, 'rgba(170,225,255,' + (0.7 * amp) + ')'); gf.addColorStop(1, 'rgba(80,150,255,0)');
+      c.fillStyle = gf; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(200,240,255,' + (0.8 * amp) + ')'; c.lineWidth = 2;          // lens streak
+      c.beginPath(); c.moveTo(fpos[0] - w * 0.35 * amp, fpos[1]); c.lineTo(fpos[0] + w * 0.35 * amp, fpos[1]); c.stroke();
+    }
+    c.restore();
+    // settle to the dimmed home-screen look, with a cinematic vignette
+    c.fillStyle = 'rgba(0,0,0,' + (0.15 + 0.3 * seg(p, 0.6, 1)) + ')'; c.fillRect(0, 0, w, h);
+    var vg = c.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.7)');
+    c.fillStyle = vg; c.fillRect(0, 0, w, h);
+    var bar = h * 0.08 * (1 - eo(seg(p, 0.75, 1)));                                    // letterbox bars slide away
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, bar); c.fillRect(0, h - bar, w, bar);
+  }
+
+  var STY = { synthwave: synthwave, sweep: sweep, hud: hud, neon: neon, reveal: reveal };
+  var TEXT_POS = { synthwave: '71%', sweep: '80%', hud: '76%', neon: '66%', reveal: '68%' };
+  NC.INTRO_STYLES = [['synthwave', 'Synthwave road'], ['sweep', 'Gauge sweep'], ['hud', 'HUD boot'], ['neon', 'Neon trace'], ['reveal', 'Wallpaper reveal']];
 
   function greeting() {
     var I = NC.S.intro, g = I.greet[NC.dayPart()] || '';
@@ -234,12 +277,12 @@
     play: function (style, onDone) {
       var I = NC.S.intro;
       style = style || I.style;
-      if (style === 'random') style = NC.INTRO_STYLES[Math.floor(Math.random() * 4)][0];
+      if (style === 'random') style = NC.INTRO_STYLES[Math.floor(Math.random() * NC.INTRO_STYLES.length)][0];
       var el = NC.$('#intro'), tx = NC.$('#introText');
       el.classList.remove('hidden', 'out'); tx.classList.remove('show');
       tx.innerHTML = greeting(); tx.style.top = TEXT_POS[style] || '60%';
       tx.style.textShadow = '0 0 2.4rem ' + NC.rgba(NC.col.p, 0.9) + ',0 0 .4rem ' + NC.rgba(NC.col.p, 1);
-      run = { style: style, t0: performance.now(), dur: NC.clamp(I.dur, 2, 8) * 1000 / (I.speed || 1), done: onDone, textAt: style === 'hud' ? 0.15 : 0.42 };
+      run = { style: style, t0: performance.now(), dur: NC.clamp(I.dur, 2, 8) * 1000 / (I.speed || 1), done: onDone, textAt: style === 'hud' ? 0.15 : style === 'reveal' ? 0.55 : 0.42 };
     },
     finish: function () {
       if (!run) return; var cb = run.done; run = null;

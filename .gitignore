@@ -10,3 +10,6 @@
 .cxx/
 *.apk
 *.aab
+# personal wallpapers (third-party artwork) stay local
+/app/src/main/assets/ui/wallpapers/*
+!/app/src/main/assets/ui/wallpapers/README.md

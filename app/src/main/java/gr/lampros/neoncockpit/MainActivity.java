@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -24,6 +26,9 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -89,6 +94,13 @@ public class MainActivity extends Activity {
             if (path.startsWith("/icon/")) return png(icon(java.net.URLDecoder.decode(path.substring(6), "UTF-8")));
             if (path.startsWith("/art")) return png(App.get().media.artPng());
             if (path.startsWith("/navicon")) return png(App.get().media.navIconPng());
+            if (path.startsWith("/wallpaper")) {
+                File f = new File(getFilesDir(), "wallpaper.jpg");
+                if (!f.exists()) return png(null);
+                WebResourceResponse r = new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
+                Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "max-age=31536000"); r.setResponseHeaders(h);
+                return r;
+            }
             if (path.equals("/") || path.isEmpty()) path = "/index.html";
             InputStream in = getAssets().open("ui" + path);
             WebResourceResponse r = new WebResourceResponse(mime(path), mime(path).startsWith("text") || path.endsWith(".js") ? "utf-8" : null, in);
@@ -109,6 +121,8 @@ public class MainActivity extends Activity {
         if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
         if (p.endsWith(".json")) return "application/json";
         return "application/octet-stream";
     }
@@ -168,6 +182,47 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && bridge != null && bridge.fullscreenPref()) applyFullscreen(true);
+    }
+
+    /* ---------------- custom wallpaper ---------------- */
+    private static final int REQ_WALL = 42;
+
+    void pickWallpaper() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                try { startActivityForResult(i, REQ_WALL); }
+                catch (Exception e) {   // some head units ship without the documents UI
+                    try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), REQ_WALL); } catch (Exception ignored) { }
+                }
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_WALL || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri uri = data.getData();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    // decode at a sensible size (≤ 2048 px), then store a JPEG copy inside the app
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    InputStream in = getContentResolver().openInputStream(uri);
+                    BitmapFactory.decodeStream(in, null, o); in.close();
+                    int sample = 1; while (Math.max(o.outWidth, o.outHeight) / sample > 2048) sample *= 2;
+                    BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = sample;
+                    in = getContentResolver().openInputStream(uri);
+                    Bitmap b = BitmapFactory.decodeStream(in, null, o2); in.close();
+                    if (b == null) return;
+                    FileOutputStream out = new FileOutputStream(new File(getFilesDir(), "wallpaper.jpg"));
+                    b.compress(Bitmap.CompressFormat.JPEG, 90, out); out.close();
+                    App.get().push("wallpaper", "{\"v\":" + (System.currentTimeMillis() % 1000000000L) + "}");
+                } catch (Exception ignored) { }
+            }
+        }, "wallpaper").start();
     }
 
     /* ---------------- lifecycle ---------------- */

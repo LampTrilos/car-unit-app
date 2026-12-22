@@ -84,11 +84,7 @@
     });
     var d = $('#dial'); d.style.left = (g.cx - g.Rd) + 'px'; d.style.top = (g.cy - g.Rd) + 'px'; d.style.width = d.style.height = (g.Rd * 2) + 'px';
     $$('.dp', d).forEach(function (p) { p.style.width = (g.Rd * 2) + 'px'; });
-    var m = $('#menu'); m.style.left = '0'; m.style.right = '0'; m.style.top = g.menuY + 'px'; m.style.height = g.menuH + 'px';
-    var cs = g.menuH * 0.95, off = g.Rb + g.H * 0.08;
-    [['#btnApps', g.cx - off - cs / 2], ['#btnSettings', g.cx + off - cs / 2]].forEach(function (a) {
-      var el = $(a[0]); el.style.width = el.style.height = cs + 'px'; el.style.left = a[1] + 'px'; el.style.top = (g.menuY + (g.menuH - cs) / 2) + 'px';
-    });
+    buildRing();
     halves.L && halves.L.go(halves.L.i, true); halves.R && halves.R.go(halves.R.i, true); dial.go && dial.go(dial.i, true);
   }
 
@@ -168,28 +164,45 @@
     var k = dial.pages.indexOf(want); if (k >= 0 && k !== dial.i) dial.go(k, false, true);
   }
 
-  /* ================= menu ================= */
+  /* ================= Apps / Settings: a split cradle under the dial ================= */
+  function buildRing() {
+    /* two blocks under the dial: top edge follows the ring, straight sides, flat bottom; split in the middle */
+    var g = NC.geo, rI = g.bIn, wT = g.bW, wB = g.bW + g.bFl, yB = g.bOut, gap = Math.max(2, g.H * 0.005), rc = g.H * 0.014;
+    var R = Math.ceil(Math.max(yB, wB)) + 2, S = R * 2, c = R;
+    function yc(x) { return Math.sqrt(Math.max(0, rI * rI - x * x)); }          // circle's lower edge at horizontal offset x
+    function pt(x, y) { return (c + x).toFixed(1) + ' ' + (c + y).toFixed(1); }
+    function shape(sg) {   // sg = -1 left (Apps), +1 right (Settings)
+      var xi = gap * sg, xo = wT * sg, xb = wB * sg, k = sg < 0 ? 1 : 0;
+      return 'M' + pt(xi, yc(gap)) + ' A' + rI + ' ' + rI + ' 0 0 ' + k + ' ' + pt(xo, yc(wT)) +
+        ' L' + pt(xb - rc * 0.2 * sg, yB - rc) + ' Q' + pt(xb, yB) + ' ' + pt(xb - rc * sg, yB) + ' L' + pt(xi, yB) + ' Z';
+    }
+    /* narrow buttons: icon stacked over a small label, placed a little outboard where the block is tallest */
+    var isz = Math.round(g.H * 0.026), avail = (wT - gap) * 0.88;
+    var fs = Math.max(8, Math.min(Math.round(g.H * 0.02), Math.floor(avail / (8 * 0.9)))), yT = yB - g.H * 0.01 - fs / 2, yI = yT - fs / 2 - g.H * 0.004 - isz / 2;
+    function label(sg, ic, txt) {
+      var xm = (gap + (wT - gap) * 0.56) * sg;
+      return '<svg x="' + (c + xm - isz / 2).toFixed(1) + '" y="' + (c + yI - isz / 2).toFixed(1) + '" width="' + isz + '" height="' + isz + '" viewBox="0 0 24 24" class="rb-ic"><path d="' + NC.ICONS[ic] + '"/></svg>' +
+        '<text class="rb-tx" font-size="' + fs + '" x="' + (c + xm).toFixed(1) + '" y="' + (c + yT).toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + txt + '</text>';
+    }
+    var h = '<svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '">' +
+      '<g class="rb" id="btnApps"><path class="rb-bg" d="' + shape(-1) + '"/>' + label(-1, 'grid', 'APPS') + '</g>' +
+      '<g class="rb" id="btnSettings"><path class="rb-bg" d="' + shape(1) + '"/>' + label(1, 'settings', 'SETTINGS') + '</g></svg>';
+    var el = $('#ring'); el.innerHTML = h;
+    el.style.left = (g.cx - R) + 'px'; el.style.top = (g.cy - R) + 'px'; el.style.width = el.style.height = S + 'px';
+  }
   function menu() {
-    var icons = { radio: 'radio', music: 'music', bt: 'bt' };
-    $$('.mchip').forEach(function (b) { $('.mi', b).innerHTML = NC.svg(icons[b.dataset.m]); });
-    $('#btnApps').innerHTML = NC.svg('grid'); $('#btnSettings').innerHTML = NC.svg('settings');
-    $('#menu').addEventListener('click', function (e) {
-      var b = e.target.closest('.mchip'); if (!b) return;
-      var m = b.dataset.m;
-      if (m === 'radio') { if (!NC.focusPanel('radio', 'L')) NC.toast('radio', 'Radio panel hidden', 'Add it to a half in Settings → Halves', 'a'); if (!(NC.st.radio.ok && NC.st.radio.on)) NC.radio.power(); }
-      if (m === 'music') NC.music.open();
-      if (m === 'bt') { if (!NC.focusPanel('bt', 'R')) NC.call('launch', 'com.microntek.bluetooth'); }
+    $('#ring').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.rb') : null;
+      if (!b) { var p = e.target; while (p && p !== this && !(p.classList && p.classList.contains('rb'))) p = p.parentNode; b = p !== this ? p : null; }
+      if (!b) return;
+      if (b.id === 'btnApps') NC.overlay.open('ovApps'); else NC.settings.open();
     });
-    NC.longPress($('#menu'), '.mchip', function (b) { if (b.dataset.m === 'radio') NC.call('launch', S().radio.pkg); if (b.dataset.m === 'bt') NC.call('launch', 'com.microntek.bluetooth'); if (b.dataset.m === 'music') NC.call('launch', S().music.pkg); });
-    $('#btnApps').addEventListener('click', function () { NC.overlay.open('ovApps'); });
-    $('#btnSettings').addEventListener('click', function () { NC.settings.open(); });
   }
-  function menuState() {
-    var st = NC.st;
-    $('.mchip[data-m="radio"]').classList.toggle('act', !!(st.radio.ok && st.radio.on));
-    $('.mchip[data-m="music"]').classList.toggle('act', !!st.media.playing);
-    $('.mchip[data-m="bt"]').classList.toggle('act', !!(st.bt.state >= 1 && st.bt.name));
-  }
+  /* radio shortcut (wheel-key action): show the radio panel and power it on */
+  NC.radioFocus = function () {
+    if (!NC.focusPanel('radio', 'L')) NC.toast('radio', 'Radio panel hidden', 'Add it to a half in Settings → Halves', 'a');
+    if (!(NC.st.radio.ok && NC.st.radio.on)) NC.radio.power();
+  };
 
   /* ================= music / media ================= */
   NC.media = { cmd: function (c) { NC.call('mediaCmd', c); setTimeout(pollMedia, 250); } };
@@ -249,7 +262,7 @@
       body.innerHTML = '<div class="pad-wrap"><div class="pad-num">' + (padNum || '&nbsp;') + '</div><div class="pad">' + keys.map(function (k) { return '<button data-k="' + k[0] + '">' + k[0] + '<small>' + (k[1] || '&nbsp;') + '</small></button>'; }).join('') + '</div>' +
         '<div class="row-c pad-act"><button class="ib" data-k="del">⌫</button><button class="ib big green" data-k="call">' + NC.svg('call') + '</button><button class="ib" data-k="clr">C</button></div></div>';
     } else {
-      body.innerHTML = '<div class="book"><input class="search bookQ" placeholder="Search contacts…"><div class="book-list"></div></div>';
+      body.innerHTML = '<div class="book"><div class="row-b" style="margin-bottom:1rem"><input class="search bookQ" style="margin:0" placeholder="Search contacts…"><button class="btn-neon sm" data-k="sync" style="margin-left:1rem">SYNC FROM PHONE</button></div><div class="book-list"></div></div>';
       if (!book) book = NC.callJ('btBook') || [];
       var draw = function (qq) {
         qq = (qq || '').toLowerCase();
@@ -266,6 +279,7 @@
       var b = e.target.closest('[data-k]'), c = e.target.closest('.call');
       if (c) { NC.overlay.close(); NC.phone.call(c.dataset.num, c.dataset.name); return; }
       if (!b) return; var k = b.dataset.k;
+      if (k === 'sync') { NC.call('btCmd', 'sync'); book = null; NC.toast('contacts', 'Syncing phonebook', 'Accept the request on your phone if it asks; names appear when it finishes', 'p', { ms: 6000 }); setTimeout(function () { book = null; if (!$('#ovPhone').classList.contains('hidden')) phoneTab('book'); }, 15000); return; }
       if (k === 'del') padNum = padNum.slice(0, -1); else if (k === 'clr') padNum = ''; else if (k === 'call') { if (padNum) { NC.call('btDial', padNum); NC.overlay.close(); } return; } else if (padNum.length < 18) padNum += k;
       $('.pad-num').innerHTML = padNum || '&nbsp;';
     });
@@ -461,7 +475,6 @@
     engineCalc();
     ['L', 'R'].forEach(function (s) { var H = halves[s]; if (!H) return; for (var i = 0; i < H.ups.length; i++) if (i === H.i) { try { H.ups[i](st); } catch (e) { console.error(e); } } });
     if (dial.ups[dial.i]) try { dial.ups[dial.i](st); } catch (e) { console.error(e); }
-    menuState();
   }
   NC.tick = tick; NC.halvesRef = halves; NC.dialRef = dial;
 
@@ -481,7 +494,7 @@
   NC.on('native:keyaction', function (k) {
     var a = k && k.a;
     if (a === 'dialnext') { dial.manualAt = Date.now(); dial.go(dial.i + 1); }
-    else if (a === 'radio') $('.mchip[data-m="radio"]').click();
+    else if (a === 'radio') NC.radioFocus();
     else if (a === 'music') NC.music.open();
   });
 

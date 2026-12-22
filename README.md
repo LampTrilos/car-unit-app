@@ -4,11 +4,12 @@ A custom, neon-styled Android launcher for a PX5 (MTCE / Microntek) head unit in
 built to replace Agama Car Launcher.
 
 ![layout](docs/preview.png)
+![Black Leather theme](docs/preview-leather.png)
 
 ## Features
 
-**Home screen.** A centre dial sits between two crescent halves, with a three-button menu
-(Radio · Music · Bluetooth) and two corner buttons (Apps, Settings).
+**Home screen.** A centre dial sits between two crescent halves. A ring hugs the dial, and its bottom
+part holds two curved buttons, Apps and Settings, which meet at the very bottom.
 
 - **Centre dial.** Swipe left or right to change pages: Speed & RPM, Clock & weather,
   Navigation (next turn), Engine gauges, and Music (spinning cover art with a spectrum ring).
@@ -17,13 +18,16 @@ built to replace Agama Car Launcher.
 - **Halves.** Swipe up or down inside a half to cycle its panels: FM Radio, Bluetooth,
   Now playing, Engine (OBD), Trip + weather, Shortcuts, Navigation. Each half has its own list
   (Settings → Halves).
-- **FM radio.** A minimal panel with 8 presets (hold a preset to save the current station),
+- **FM radio.** A minimal panel with 12 presets (hold a preset to save the current station),
   seek, power and a tuner strip.
   - Works with the stock Microntek radio, through the same broadcasts Agama uses.
+  - Shows the RDS station name and scrolling radio text whenever the firmware shares them
+    (Settings → Radio → *Radio diagnostics* lists everything the radio reports).
   - The tuning knob keeps working, and the panel follows it live.
-- **Music button.** Opens Spotify when there is internet, otherwise a fallback player you choose.
+- **Music.** Tap the cover art or title on the Now playing panel: it opens Spotify when there is internet, otherwise a fallback player you choose.
 - **Bluetooth.** A native call screen built on the Microntek BT module:
-  - recent calls with names from the phonebook
+  - recent calls with names from your phone's contacts (the BT module syncs the phonebook on connect;
+    names are cached per phone; *Contacts → SYNC FROM PHONE* refreshes them)
   - tap to call (2-second cancel)
   - keypad and contacts
   - redial, answer and hang up
@@ -41,10 +45,18 @@ built to replace Agama Car Launcher.
   overspeed (tap the speed-limit sign to cycle limits), shift light, over-rev, engine cold/hot,
   charging/battery voltage, over-voltage, check-engine (MIL), intake air temperature,
   OBD link lost, and a break reminder.
-- **Startup animations.** Synthwave road, Gauge sweep, HUD boot, Neon trace, or Random.
+- **Startup animations.** Synthwave road, Gauge sweep, HUD boot, Neon trace, Wallpaper reveal (zooms out of darkness with embers and a light flare), or Random.
   - Duration, greeting text (per time of day; Greek works) and when to play are all adjustable.
 - **Look & feel.**
-  - 6 palettes (Ice & Amber by default), plus every colour editable.
+  - 7 themes: Ice & Amber (default), Synthwave, Tron Green, Red Alert, Aurora, Black Gold, and **Black Leather**
+    (pebbled leather with stitching, a brushed-metal dial rim, a honeycomb dial face and orange highlights).
+  - **Fire & Frost**: a wallpaper theme. The demon is framed on the left side and the wizard on the right;
+    the left half glows fire, the right half frost, the dial rim blends between them, the staff's light pulses,
+    and embers and sparks drift by. Its image lives in `assets/ui/wallpapers/`, which is git-ignored so third-party
+    artwork is never published; without the file the theme still works, just without the picture.
+  - **Your own background:** Settings → Look & feel → Background image → CHOOSE… picks any picture on the head unit,
+    with any theme, plus a darkness slider.
+    Every colour stays editable.
   - Glow intensity and scanlines.
   - A background grid that scrolls with your real speed.
   - Night mode that follows local sunset.
@@ -63,6 +75,8 @@ app/src/main/
 │   └── js/
 │       ├── core.js       settings, palettes, bridge wrapper, layout geometry
 │       ├── frame.js      crescent halves + dial bezel layer
+│       ├── texture.js    procedural leather / honeycomb materials
+│       ├── wallpaper.js  background images + ember/frost particles
 │       ├── gauge.js      speed / RPM dial
 │       ├── dialpages.js  centre-dial pages
 │       ├── panels.js     half panels (radio, bt, now playing, engine, trip, shortcuts, nav)
@@ -78,7 +92,8 @@ app/src/main/
     ├── CockpitService    quiet foreground service keeping wheel keys/OBD alive
     ├── MtcRadio          com.microntek.radio.report, irkey seek, hct.radio.power.switch
     ├── MtcBt             Microntek BT module via raw binder (android.microntek.mtcser)
-    ├── KeyRouter         com.microntek.irkeyDown → media session controls
+    ├── KeyRouter         wheel keys → media session controls
+    ├── MtcCar            Microntek car service (PX5 key events, active audio source)
     ├── MediaHub          media sessions + navigation notifications
     ├── MediaListener     NotificationListenerService
     ├── ObdManager        ELM327 over SPP

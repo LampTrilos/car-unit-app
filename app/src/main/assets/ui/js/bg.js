@@ -12,13 +12,20 @@
   function frame(dt) {
     var f = NC.fitCanvas(cv);
     if (f.w !== W || f.h !== H) { W = f.w; H = f.h; dirty = true; }
-    var moving = NC.S.motionGrid && NC.bg.speed > 1 && NC.S.perf !== 'lite';
+    var moving = (NC.S.motionGrid && NC.bg.speed > 1 && NC.S.perf !== 'lite') || (NC.wall && NC.wall.animated());
     twT += dt;
     if (!moving && !dirty && Math.floor(twT * 4) === Math.floor((twT - dt) * 4)) return; // stars twinkle at ~4 fps when parked
     if (moving) z = (z + dt * NC.bg.speed / 36) % 1;
     dirty = false;
     var C = NC.col, k = NC.glowK();
 
+    if (NC.wall && NC.wall.draw(ctx, W, H, dt)) return;
+    if (NC.tex.is('leather')) {
+      ctx.fillStyle = NC.tex.pattern(ctx, NC.tex.leather('#191817')); ctx.fillRect(0, 0, W, H);
+      var lv = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
+      lv.addColorStop(0, 'rgba(0,0,0,.1)'); lv.addColorStop(1, 'rgba(0,0,0,.6)'); ctx.fillStyle = lv; ctx.fillRect(0, 0, W, H);
+      return;
+    }
     // sky
     var g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, C.bg); g.addColorStop(0.58, NC.rgba(C.p, 0.06)); g.addColorStop(0.64, NC.rgba(C.bg, 1)); g.addColorStop(1, C.bg);

@@ -65,7 +65,7 @@
       if (c === 'toggle') playing = !playing; else if (c === 'next') { track = (track + 1) % 3; trackStart = Date.now(); } else if (c === 'prev') { track = (track + 2) % 3; trackStart = Date.now(); }
       return '1';
     },
-    radio: function () { return JSON.stringify({ ok: true, on: radio.on, band: radio.band, freq: radio.freq, ch: radio.ch, ts: Date.now() }); },
+    radio: function () { return JSON.stringify({ ok: true, on: radio.on, band: radio.band, freq: radio.freq, ch: radio.ch, ps: radio.freq === 99.5 ? 'RYTHMOS' : '', rt: radio.freq === 99.5 ? 'Now playing: Pyx Lax - Moro Mou — 949 traffic news at 10:30' : '', ts: Date.now() }); },
     radioCmd: function (c) {
       if (c === 'next') radio.freq = Math.min(108, +(radio.freq + 0.7).toFixed(1));
       if (c === 'prev') radio.freq = Math.max(87.5, +(radio.freq - 0.7).toFixed(1));

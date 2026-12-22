@@ -65,7 +65,10 @@
     tron:  { name: 'Tron Green',  p: '#39FF14', a: '#E8FFE0', d: '#FF3D3D', ok: '#39FF14', bg: '#020502', tx: '#E6FFE6' },
     red:   { name: 'Red Alert',   p: '#FF1744', a: '#FFFFFF', d: '#FFC400', ok: '#FF8A9B', bg: '#080203', tx: '#FFECEF' },
     aurora:{ name: 'Aurora',      p: '#7C5CFF', a: '#2EF5C9', d: '#FF4F81', ok: '#2EF5C9', bg: '#05040F', tx: '#ECE9FF' },
-    gold:  { name: 'Black Gold',  p: '#FFC857', a: '#FF7A1A', d: '#FF3D3D', ok: '#B8FF6B', bg: '#070604', tx: '#FFF6E3' }
+    gold:  { name: 'Black Gold',  p: '#FFC857', a: '#FF7A1A', d: '#FF3D3D', ok: '#B8FF6B', bg: '#070604', tx: '#FFF6E3' },
+    leather: { name: 'Black Leather', p: '#FF7A1A', a: '#FF9A3C', d: '#FF3B30', ok: '#8BE36A', bg: '#121212', tx: '#F4F1EE', tex: 'leather' },
+    fireice: { name: 'Fire & Frost', p: '#9ADCFF', a: '#FF7A1A', d: '#FF3B30', ok: '#7CFFB2', bg: '#0B0710', tx: '#F3ECFF', wall: 'wallpapers/fire-and-frost.jpg', dual: true, fx: 'embers',
+      split: { L: { f: [0.44, 0.30], at: [0.16, 0.40], z: 1.25 }, R: { f: [0.72, 0.42], at: [0.86, 0.47], z: 1.5 }, glow: [0.686, 0.278] } }
   };
 
   /* ---------- default settings ---------- */
@@ -117,7 +120,8 @@
     radio: {
       pkg: 'com.microntek.radio', bgStart: true,
       seekNext: 300, seekPrev: 299,           // MTC IR codes (PX5); 46/45 on older firmware
-      presets: [{ f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }]
+      presets: [{ f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' },
+        { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }]
     },
     /* steering-wheel keys (com.microntek.irkeyDown codes) → action, routed by the Java service */
     keys: { on: true, map: { '3': 'playpause', '46': 'next', '45': 'prev', '300': 'next', '299': 'prev', '276': 'next', '278': 'prev' }, skipWhenRadio: true },
@@ -125,6 +129,7 @@
       { t: 'app', pkg: 'com.waze' }, { t: 'app', pkg: 'com.google.android.apps.maps' }, { t: 'app', pkg: 'com.microntek.dvr' },
       { t: 'app', pkg: 'com.android.chrome' }, { t: 'app', pkg: 'com.microntek.avin' }, { t: 'app', pkg: 'com.android.settings' }
     ],
+    wall: { mode: 'theme', dim: 0.3, fx: true, v: 0 },   // background image: theme | none | custom
     wxCity: ''
   };
 
@@ -140,6 +145,7 @@
     if (NC.call('prefSet', key, s) == null) { try { localStorage.setItem('nc.' + key, s); } catch (e) {} }
   };
   NC.S = NC.merge(NC.deep(NC.DEFAULTS), NC.load('settings', {}));
+  while (NC.S.radio.presets.length < 12) NC.S.radio.presets.push({ f: '', n: '' });   // older saves had 8
   var saveT = 0;
   NC.save = function () { clearTimeout(saveT); saveT = setTimeout(function () { NC.store('settings', NC.S); }, 250); NC.emit('settings', NC.S); };
   NC.resetSettings = function () { NC.S = NC.deep(NC.DEFAULTS); NC.store('settings', NC.S); NC.applyLook(); NC.emit('settings', NC.S); };
@@ -149,14 +155,20 @@
   NC.applyLook = function () {
     var S = NC.S, c = S.colors, root = document.documentElement.style;
     ['p', 'a', 'd', 'ok', 'bg', 'tx'].forEach(function (k) { root.setProperty('--' + k, NC.hex2rgb(c[k]).join(',')); NC.col[k] = c[k]; });
-    var night = document.body.classList.contains('night');
-    root.setProperty('--glow', String(S.glow * (night ? 0.6 : 1)));
+    var night = document.body.classList.contains('night'), tex = c.tex || '';
+    document.body.classList.toggle('tex-leather', tex === 'leather');
+    document.body.classList.toggle('dual', !!c.dual);
+    /* dual themes: the left half takes the accent (fire), the right keeps the primary (frost) */
+    var hl = document.getElementById('halfL');
+    if (hl) { if (c.dual) { hl.style.setProperty('--p', NC.hex2rgb(c.a).join(',')); hl.style.setProperty('--a', '255,200,120'); } else { hl.style.removeProperty('--p'); hl.style.removeProperty('--a'); } }
+    document.body.classList.toggle('has-wall', !!(c.wall || (S.wall && S.wall.mode === 'custom')) && !(S.wall && S.wall.mode === 'none'));
+    root.setProperty('--glow', String(S.glow * (night ? 0.6 : 1) * (tex ? 0.55 : 1)));
     root.setProperty('--nightDim', String(S.night.dim));
     document.body.classList.toggle('lite', S.perf === 'lite');
     var sc = document.getElementById('scan'); if (sc) sc.style.display = S.scanlines && S.perf !== 'lite' ? '' : 'none';
     NC.emit('look');
   };
-  NC.glowK = function () { return NC.S.glow * (document.body.classList.contains('night') ? 0.6 : 1); };
+  NC.glowK = function () { return NC.S.glow * (document.body.classList.contains('night') ? 0.6 : 1) * (NC.S.colors.tex ? 0.55 : 1); };
 
   /* ---------- responsive scaling: 1rem = 10px @ 1024×600 ---------- */
   NC.scale = 1;
@@ -166,18 +178,27 @@
     var w = window.innerWidth, h = window.innerHeight;
     NC.scale = Math.min(w / 1024, h / 600);
     document.documentElement.style.fontSize = (10 * NC.scale) + 'px';
-    var g = NC.geo, m = Math.round(h * 0.03);
-    g.W = w; g.H = h; g.cx = w / 2; g.cy = h * 0.455;
-    g.Rd = h * 0.385;                 // dial radius
-    g.Rb = g.Rd + h * 0.03;           // bite radius (gap between dial and halves)
-    g.pTop = g.cy - h * 0.41; g.pBot = g.cy + h * 0.41;
+    var g = NC.geo, m = Math.max(4, Math.round(h * 0.012));   // tight outer margin
+    g.W = w; g.H = h; g.cx = w / 2;
+    var rem = 10 * NC.scale, minHalf = 24 * rem, band = h * 0.045, ringGap = h * 0.008, gapB = h * 0.012, btn = h * 0.06;   // halves keep ≥ ~24rem of width
+    g.Rd = Math.min(h * 0.465 * 0.8, g.cx - h * 0.012 - m - h * 0.011 - minHalf - ringGap - band - gapB,   // dial radius
+                    (h - 2 * m - 2 * (ringGap + band) - 2 * gapB - btn) / 2);
+    g.ringIn = g.Rd + ringGap; g.ringOut = g.ringIn + band;   // full decorative ring around the dial
+    g.Rb = g.ringOut + gapB;                                  // bite radius (gap between ring and halves)
+    g.bIn = g.ringOut + gapB; g.bOut = g.bIn + btn;            // Apps/Settings cradle: top follows the ring (radius bIn), flat bottom bOut below centre
+    g.bW = g.bIn * 0.39; g.bFl = h * 0.008;                   // half-width of the pair, slight outward flare at the bottom
+    g.bCut = g.bOut + gapB;
+    g.pTop = m; g.pBot = h - m;
+    g.cy = Math.min(h * 0.5, g.pBot - g.bOut);
+    // each arc spans up to 56° from the bottom, but never so far up that its notch reaches the panel content
+    g.arcA = Math.min(56, Math.asin(Math.min(1, (g.Rb + h * 0.006) / g.bCut)) * 180 / Math.PI - 2);
     g.pInner = g.Rd * 0.42;           // how far the half tucks under the dial (from centre)
     g.L = { x: m, y: g.pTop, w: g.cx - g.pInner - m, h: g.pBot - g.pTop };
     g.R = { x: g.cx + g.pInner, y: g.pTop, w: g.cx - g.pInner - m, h: g.pBot - g.pTop };
-    var pad = h * 0.03, inner = g.cx - g.Rb - h * 0.012;
+    var pad = h * 0.022, inner = g.cx - g.Rb - h * 0.012;
     g.sL = { x: m + pad * 0.5, y: g.pTop + pad, w: inner - m - pad * 0.5, h: g.pBot - g.pTop - pad * 2 };
     g.sR = { x: w - inner, y: g.pTop + pad, w: inner - m - pad * 0.5, h: g.pBot - g.pTop - pad * 2 };
-    g.menuY = g.cy + g.Rd + h * 0.035; g.menuH = h * 0.085;
+
     NC.emit('resize');
   }
   window.addEventListener('resize', fit);

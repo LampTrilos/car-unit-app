@@ -29,7 +29,7 @@ public class KeyRouter {
     void register() {
         IntentFilter f = new IntentFilter("com.microntek.irkeyDown");
         app.registerReceiver(new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { onKey(i.getIntExtra("keyCode", -1)); }
+            @Override public void onReceive(Context c, Intent i) { onKey(i.getIntExtra("keyCode", -1), "broadcast"); }
         }, f);
     }
 
@@ -56,8 +56,14 @@ public class KeyRouter {
         } catch (Exception ignored) { }
     }
 
-    private void onKey(int code) {
+    private long lastAt; private int lastCode = -1;
+
+    /** Keys arrive from the irkeyDown broadcast and/or the car-service callback (PX5); the same press may come twice. */
+    synchronized void onKey(int code, String source) {
         if (code < 0) return;
+        long now = System.currentTimeMillis();
+        if (code == lastCode && now - lastAt < 150) return;
+        lastCode = code; lastAt = now;
         // Our own seek broadcasts for the radio come back here too — ignore those.
         if (code == app.radio.sentCode && System.currentTimeMillis() - app.radio.sentAt < 600) return;
 
@@ -69,10 +75,11 @@ public class KeyRouter {
 
         switch (a) {
             case "playpause": case "next": case "prev":
-                // FM is the active source and nothing else is playing: the radio app handles its own keys.
-                if (skipWhenRadio && app.radio.active() && !app.media.otherPlaying()) return;
-                // Phone Bluetooth audio playing: the MTC BT app handles its own keys.
-                if (app.bt.av == 2 && !app.media.otherPlaying()) return;
+                String av = app.car.avChannel();
+                // FM is the active source: the radio app handles its own keys (seek / presets).
+                if (skipWhenRadio && (av.contains("fm") || av.contains("radio") || (av.isEmpty() && app.radio.active() && !app.media.otherPlaying()))) return;
+                // Phone Bluetooth audio is the source: the MTC BT app handles its own keys.
+                if (av.contains("bt") || (av.isEmpty() && app.bt.av == 2 && !app.media.otherPlaying())) return;
                 if (!app.media.otherPlaying() && app.media.lastPlayingPkg() == null) return;
                 app.media.command("playpause".equals(a) ? "toggle" : a);
                 break;
