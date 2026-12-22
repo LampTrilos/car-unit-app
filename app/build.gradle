@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'gr.lampros.neoncockpit'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'gr.lampros.neoncockpit'
+        minSdk 24          // PX5 units run Android 8.0 (API 26); 24 keeps older units working
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sideloaded onto the head unit: sign release builds with the debug key unless you add your own.
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint {
+        abortOnError false
+    }
+}
+
+// No external libraries: the app uses only the Android framework.

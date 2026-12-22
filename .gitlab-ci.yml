@@ -1,0 +1,17 @@
+# For a self-hosted GitLab with a Docker runner. The APK appears under the job's artifacts.
+build-apk:
+  image: cimg/android:2024.11
+  stage: build
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-home"
+  cache:
+    key: gradle
+    paths: [.gradle-home/caches, .gradle-home/wrapper]
+  script:
+    - chmod +x gradlew
+    - ./gradlew assembleDebug --no-daemon
+  artifacts:
+    name: neon-cockpit-apk
+    paths:
+      - app/build/outputs/apk/debug/*.apk
+    expire_in: 30 days

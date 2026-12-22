@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Neon Cockpit</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="booting">
+<canvas id="bg"></canvas>
+<canvas id="frame"></canvas>
+<div id="scan"></div>
+
+<div id="app">
+  <!-- LEFT / RIGHT crescent halves: panels are injected by ui.js -->
+  <section class="half" id="halfL"><div class="h-track"></div><div class="h-dots"></div></section>
+  <section class="half" id="halfR"><div class="h-track"></div><div class="h-dots"></div></section>
+
+  <!-- CENTRE DIAL -->
+  <section id="dial">
+    <div class="d-track" id="dTrack"></div>
+    <div class="d-dots" id="dDots"></div>
+    <div class="d-auto" id="dAuto">AUTO</div>
+  </section>
+
+  <!-- MENU under the dial -->
+  <nav id="menu">
+    <button class="mchip" data-m="radio"><span class="mi"></span><b>RADIO</b></button>
+    <button class="mchip" data-m="music"><span class="mi"></span><b>MUSIC</b></button>
+    <button class="mchip" data-m="bt"><span class="mi"></span><b>BLUETOOTH</b></button>
+  </nav>
+  <button class="corner" id="btnApps" aria-label="All apps"></button>
+  <button class="corner" id="btnSettings" aria-label="Settings"></button>
+</div>
+
+<div id="dimmer"></div>
+<div id="toasts"></div>
+
+<!-- ========== OVERLAYS ========== -->
+<div class="overlay hidden" id="ovApps">
+  <div class="ov-head">
+    <div class="ov-title">APPS</div>
+    <input id="appSearch" class="search" placeholder="Search apps…" autocomplete="off">
+    <button class="ov-close" data-close>✕</button>
+  </div>
+  <div class="app-grid" id="appGrid"></div>
+  <div class="ov-hint">Long-press an app to add it to Shortcuts</div>
+</div>
+
+<div class="overlay hidden" id="ovEngine">
+  <div class="ov-head">
+    <div class="ov-title">ENGINE &amp; DIAGNOSTICS</div>
+    <span class="chip" id="obdChip2">OFFLINE</span>
+    <button class="ov-close" data-close>✕</button>
+  </div>
+  <div class="eng-detail">
+    <div class="pid-grid" id="pidGrid"></div>
+    <div class="dtc-panel">
+      <div class="dtc-head">
+        <span class="label">TROUBLE CODES</span>
+        <div class="dtc-btns">
+          <button class="btn-neon sm" id="btnReadDtc">READ</button>
+          <button class="btn-neon sm warn" id="btnClearDtc">CLEAR</button>
+        </div>
+      </div>
+      <div class="mil" id="milState"></div>
+      <div class="dtc-list" id="dtcList"><div class="muted">Press READ to scan the ECU.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="ovTrip">
+  <div class="ov-head">
+    <div class="ov-title">TRIP COMPUTER</div>
+    <button class="ov-close" data-close>✕</button>
+  </div>
+  <div class="trip-cols" id="tripCols"></div>
+</div>
+
+<div class="overlay hidden" id="ovPhone">
+  <div class="ov-head">
+    <div class="ov-title" id="phoneTitle">KEYPAD</div>
+    <div class="seg" id="phoneSeg"><button data-p="pad" class="on">KEYPAD</button><button data-p="book">CONTACTS</button></div>
+    <button class="ov-close" data-close>✕</button>
+  </div>
+  <div class="phone-body" id="phoneBody"></div>
+</div>
+
+<div class="overlay hidden" id="ovSettings">
+  <div class="ov-head">
+    <div class="ov-title">SETTINGS</div>
+    <button class="ov-close" data-close>✕</button>
+  </div>
+  <div class="set-wrap">
+    <div class="set-nav" id="setNav"></div>
+    <div class="set-body" id="setBody"></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="modal"><div class="modal-box" id="modalBox"></div></div>
+
+<div id="intro" class="hidden"><canvas id="introCv"></canvas><div id="introText"></div><div class="intro-skip">tap to skip</div></div>
+
+<script src="js/core.js"></script>
+<script src="js/mock.js"></script>
+<script src="js/sun.js"></script>
+<script src="js/dtc.js"></script>
+<script src="js/gauge.js"></script>
+<script src="js/viz.js"></script>
+<script src="js/bg.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/dialpages.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
