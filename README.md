@@ -1,4 +1,4 @@
-# Neon Cockpit
+# Darth Launcher
 
 A custom, neon-styled Android launcher for a PX5 (MTCE / Microntek) head unit in a 2007 Toyota Auris,
 built to replace Agama Car Launcher.
@@ -33,7 +33,7 @@ part holds two curved buttons, Apps and Settings, which meet at the very bottom.
   - keypad and contacts
   - redial, answer and hang up
   - swipe over to BT-music controls
-- **Steering-wheel keys.** Wheelkey Study still learns the buttons. Neon Cockpit then routes
+- **Steering-wheel keys.** Wheelkey Study still learns the buttons. Darth Launcher then routes
   play/pause, next and previous to Spotify or any other player, even in the background.
   - While FM plays: the wheel ◀ ▶ keys seek stations and play/pause switches the radio off.
   - Settings → Wheel keys has *Learn* to map extra buttons.
@@ -125,8 +125,8 @@ gradlew assembleDebug
 
 1. Copy the APK to a USB stick, open it with the unit's file manager and allow *unknown sources*.
    You can also use `adb install` over USB.
-2. Open **Neon Cockpit**, then go to **Settings → System**:
-   - **Default home app:** tap **SET** and pick Neon Cockpit, choosing "Always".
+2. Open **Darth Launcher**, then go to **Settings → System**:
+   - **Default home app:** tap **SET** and pick Darth Launcher, choosing "Always".
    - **Permissions:** grant Location, Notification access (for now-playing and navigation turns)
      and Microphone (for the real-audio visualizer).
 3. **OBD:** pair the ELM327 in the stock **Bluetooth** app → OBD page (PIN `1234` or `0000`).

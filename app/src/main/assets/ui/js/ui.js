@@ -1,5 +1,5 @@
 /* ============================================================
-   NEON COCKPIT — main controller
+   DARTH LAUNCHER — main controller
    ============================================================ */
 (function () {
   'use strict';

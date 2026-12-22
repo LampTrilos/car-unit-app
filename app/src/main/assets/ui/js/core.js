@@ -1,5 +1,5 @@
 /* ============================================================
-   NEON COCKPIT — core: settings, bridge, palette, utils
+   DARTH LAUNCHER — core: settings, bridge, palette, utils
    ============================================================ */
 (function () {
   'use strict';

@@ -125,7 +125,7 @@
     for (var y = 0; y < h; y += h / 12) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
     var st = NC.introStatus || {};
     var lines = [
-      ['NEON COCKPIT // v1.0', ''],
+      ['DARTH LAUNCHER // v1.0', ''],
       ['MCU LINK', st.mcu || 'MTCE_MX  OK'],
       ['GPS RECEIVER', st.gps || 'SEARCHING'],
       ['OBD-II  ELM327', st.obd || 'STANDBY'],

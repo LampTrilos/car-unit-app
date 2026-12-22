@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
             if (path.startsWith("/icon/")) return png(icon(java.net.URLDecoder.decode(path.substring(6), "UTF-8")));
             if (path.startsWith("/art")) return png(App.get().media.artPng());
             if (path.startsWith("/navicon")) return png(App.get().media.navIconPng());
-            if (path.startsWith("/wallpaper")) {
+            if (path.equals("/wallpaper")) {   // the user's own picture (theme pictures live under /wallpapers/…)
                 File f = new File(getFilesDir(), "wallpaper.jpg");
                 if (!f.exists()) return png(null);
                 WebResourceResponse r = new WebResourceResponse("image/jpeg", null, new FileInputStream(f));

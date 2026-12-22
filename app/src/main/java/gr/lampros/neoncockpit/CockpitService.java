@@ -33,7 +33,7 @@ public class CockpitService extends Service {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel(CH, "Neon Cockpit", NotificationManager.IMPORTANCE_MIN);
+            NotificationChannel ch = new NotificationChannel(CH, "Darth Launcher", NotificationManager.IMPORTANCE_MIN);
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
             b = new Notification.Builder(this, CH);
@@ -44,7 +44,7 @@ public class CockpitService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
         Notification n = b.setSmallIcon(android.R.drawable.ic_menu_compass)
-                .setContentTitle("Neon Cockpit")
+                .setContentTitle("Darth Launcher")
                 .setContentText("Wheel keys, OBD and radio active")
                 .setContentIntent(pi)
                 .setOngoing(true)

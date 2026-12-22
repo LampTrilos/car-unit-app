@@ -139,11 +139,11 @@
     var p = NC.callJ('perms') || {}, info = NC.callJ('info') || {};
     function st(ok) { return ok ? '<span class="chip live">OK</span>' : '<span class="chip err">MISSING</span>'; }
     var wv = parseInt(info.webview, 10);
-    return sec('LAUNCHER', row('Default home app', 'Make Neon Cockpit open on Home', (p.home ? '<span class="chip live">DEFAULT</span>' : '') + btn('SET', 'home')) +
+    return sec('LAUNCHER', row('Default home app', 'Make Darth Launcher open on Home', (p.home ? '<span class="chip live">DEFAULT</span>' : '') + btn('SET', 'home')) +
       row('Hide system bar', 'Full-screen (swipe down from the top to show it)', tog('fullscreen'))) +
       sec('PERMISSIONS', row('Location (GPS)', 'Speed, trip, weather, night mode', st(p.loc) + btn('GRANT', 'permLoc')) + row('Notification access', 'Now playing & navigation turns', st(p.notif) + btn('OPEN', 'permNotif')) +
         row('Microphone / audio', 'Real audio visualizer', st(p.mic) + btn('GRANT', 'permMic')) + row('Bluetooth', 'OBD dongle', st(p.bt) + btn('GRANT', 'permBt'))) +
-      sec('ABOUT', row('Neon Cockpit', 'Version ' + (info.ver || '1.0'), '') + row('Android', NC.esc(info.android || '') + ' · ' + NC.esc(info.model || ''), '') +
+      sec('ABOUT', row('Darth Launcher', 'Version ' + (info.ver || '1.0'), '') + row('Android', NC.esc(info.android || '') + ' · ' + NC.esc(info.model || ''), '') +
         row('WebView', 'Chrome ' + (info.webview || '?') + (wv && wv < 70 ? ' — update "Android System WebView" from Play Store for best results' : ''), '') +
         row('Reset all settings', '', btn('RESET', 'reset', 'warn')));
   };
