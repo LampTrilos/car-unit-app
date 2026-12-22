@@ -46,22 +46,46 @@
 
 <div class="overlay hidden" id="ovEngine">
   <div class="ov-head">
-    <div class="ov-title">ENGINE &amp; DIAGNOSTICS</div>
+    <div class="ov-title">OBD</div>
+    <div class="seg obd-tabs" id="obdTabs"><button data-t="live" class="on">LIVE</button><button data-t="fuel">FUEL MIX</button><button data-t="health">HEALTH</button><button data-t="perf">PERFORMANCE</button></div>
     <span class="chip" id="obdChip2">OFFLINE</span>
+    <button class="btn-neon sm obd-rec" id="obdRec">REC</button>
     <button class="ov-close" data-close>✕</button>
   </div>
-  <div class="eng-detail">
-    <div class="pid-grid" id="pidGrid"></div>
-    <div class="dtc-panel">
-      <div class="dtc-head">
-        <span class="label">TROUBLE CODES</span>
-        <div class="dtc-btns">
-          <button class="btn-neon sm" id="btnReadDtc">READ</button>
-          <button class="btn-neon sm warn" id="btnClearDtc">CLEAR</button>
+  <div class="obd-tab" data-t="live">
+    <div class="obd-gauges"><canvas id="obdG1"></canvas><canvas id="obdG2"></canvas><canvas id="obdG3"></canvas></div>
+    <div class="obd-tiles" id="obdTiles"></div>
+  </div>
+  <div class="obd-tab hidden" data-t="fuel">
+    <div class="obd-graph"><canvas id="obdGraph"></canvas><div class="obd-legend"><i class="l1"></i>Short trim <i class="l2"></i>Long trim <i class="l3"></i>O2 sensor 1 (V)</div></div>
+    <div class="obd-tiles" id="obdFuelTiles"></div>
+  </div>
+  <div class="obd-tab hidden" data-t="health">
+    <div class="obd-cols">
+      <div class="dtc-panel">
+        <div class="dtc-head">
+          <span class="label">TROUBLE CODES</span>
+          <div class="dtc-btns">
+            <button class="btn-neon sm" id="btnReadDtc">READ</button>
+            <button class="btn-neon sm warn" id="btnClearDtc">CLEAR</button>
+          </div>
         </div>
+        <div class="mil" id="milState"></div>
+        <div class="dtc-list" id="dtcList"><div class="muted">Press READ to scan the ECU.</div></div>
       </div>
-      <div class="mil" id="milState"></div>
-      <div class="dtc-list" id="dtcList"><div class="muted">Press READ to scan the ECU.</div></div>
+      <div class="obd-health">
+        <div class="label">READINESS MONITORS <small id="obdMonSum"></small></div>
+        <div class="obd-mon" id="obdMon"></div>
+        <div class="obd-tiles sm" id="obdHealthTiles"></div>
+      </div>
+    </div>
+  </div>
+  <div class="obd-tab hidden" data-t="perf">
+    <div class="obd-perf">
+      <div class="pf-card pf-hp"><span class="label">POWER (ESTIMATE)</span><b id="pfHp">--</b><small>HP</small><div class="pf-sub" id="pfHpPeak"></div></div>
+      <div class="pf-card pf-100"><span class="label">0 – 100 KM/H</span><b id="pf100">--.-</b><small>S</small><div class="pf-sub" id="pf100St">Stop the car to arm the timer</div><div class="pf-sub" id="pf100Best"></div></div>
+      <div class="pf-card pf-g"><span class="label">ACCELERATION</span><canvas id="pfG"></canvas><div class="pf-sub" id="pfGPeak"></div></div>
+      <div class="obd-tiles sm" id="obdPerfTiles"></div>
     </div>
   </div>
 </div>
@@ -111,6 +135,7 @@
 <script src="js/intro.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/dialpages.js"></script>
+<script src="js/obdpage.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/ui.js"></script>
 </body>

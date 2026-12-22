@@ -172,29 +172,38 @@
 
   /* ================= Apps / Music / Settings: a three-part cradle under the dial ================= */
   function buildRing() {
-    /* three blocks under the dial (Apps | Music | Settings): top edge follows the ring, straight sides, flat bottom */
+    /* under the dial: Apps | Music | Settings (top edge follows the ring), and a full-width OBD bar along the bottom */
     var g = NC.geo, rI = g.bIn, sw = g.bSeg, gap = g.bGap, wc = sw / 2, wo = g.bW, yB = g.bOut, rc = g.H * 0.014, fl = g.bFl;
+    var obdH = Math.round(g.H * 0.085), yS = yB - obdH - gap;            // three buttons end at yS, the OBD bar fills yS+gap … yB
     var R = Math.ceil(Math.max(yB, wo + fl)) + 2, S = R * 2, c = R;
     function yc(x) { return Math.sqrt(Math.max(0, rI * rI - x * x)); }          // circle's lower edge at horizontal offset x
     function pt(x, y) { return (c + x).toFixed(1) + ' ' + (c + y).toFixed(1); }
-    function seg(x0, x1, outer) {   // x0 < x1; outer = -1/+1 flares and rounds that side's bottom corner
-      var b0 = outer < 0 ? x0 - fl : x0, b1 = outer > 0 ? x1 + fl : x1, d = 'M' + pt(x0, yc(x0)) + ' A' + rI + ' ' + rI + ' 0 0 0 ' + pt(x1, yc(x1));
-      d += outer > 0 ? ' L' + pt(b1, yB - rc) + ' Q' + pt(b1, yB) + ' ' + pt(b1 - rc, yB) : ' L' + pt(b1, yB);
-      d += outer < 0 ? ' L' + pt(b0 + rc, yB) + ' Q' + pt(b0, yB) + ' ' + pt(b0, yB - rc) : ' L' + pt(b0, yB);
-      return d + ' Z';
+    var yTopOuter = yc(wo);
+    function flareAt(y) { return fl * NC.clamp((y - yTopOuter) / Math.max(1, yB - yTopOuter), 0, 1); }   // sides widen slightly towards the bottom
+    function seg(x0, x1, outer) {   // x0 < x1; outer = -1/+1 marks the side that follows the cradle's flared edge
+      var bf = flareAt(yS), b0 = outer < 0 ? x0 - bf : x0, b1 = outer > 0 ? x1 + bf : x1;
+      return 'M' + pt(x0, yc(x0)) + ' A' + rI + ' ' + rI + ' 0 0 0 ' + pt(x1, yc(x1)) + ' L' + pt(b1, yS) + ' L' + pt(b0, yS) + ' Z';
     }
-    var isz = Math.round(Math.min(g.H * 0.05, sw * 0.42)), fs = Math.max(9, Math.min(Math.round(g.H * 0.026), Math.floor(sw * 0.9 / (8 * 0.82))));
-    function icon(ic, x, y) { return '<svg x="' + (c + x - isz / 2).toFixed(1) + '" y="' + (c + y - isz / 2).toFixed(1) + '" width="' + isz + '" height="' + isz + '" viewBox="0 0 24 24" class="rb-ic"><path d="' + NC.ICONS[ic] + '"/></svg>'; }
-    function text(t, x, y) { return '<text class="rb-tx" font-size="' + fs + '" x="' + (c + x).toFixed(1) + '" y="' + (c + y).toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + t + '</text>'; }
-    function stacked(ic, t, xm) {   // icon over label, centred in the space between the ring and the bottom edge
-      var top = yc(Math.abs(xm)), mid = (top + yB) / 2 + g.H * 0.004, gapIL = g.H * 0.008, hh = isz + gapIL + fs;
+    function bar() {
+      var t = yS + gap, tf = wo + flareAt(t), bf = wo + fl;
+      return 'M' + pt(-tf, t) + ' L' + pt(tf, t) + ' L' + pt(bf, yB - rc) + ' Q' + pt(bf, yB) + ' ' + pt(bf - rc, yB) +
+        ' L' + pt(-bf + rc, yB) + ' Q' + pt(-bf, yB) + ' ' + pt(-bf, yB - rc) + ' Z';
+    }
+    var isz = Math.round(Math.min(g.H * 0.046, sw * 0.4)), fs = Math.max(9, Math.min(Math.round(g.H * 0.025), Math.floor(sw * 0.9 / (8 * 0.82))));
+    function icon(ic, x, y, sz) { sz = sz || isz; return '<svg x="' + (c + x - sz / 2).toFixed(1) + '" y="' + (c + y - sz / 2).toFixed(1) + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" class="rb-ic"><path d="' + NC.ICONS[ic] + '"/></svg>'; }
+    function text(t, x, y, anchor, size) { return '<text class="rb-tx" font-size="' + (size || fs) + '" x="' + (c + x).toFixed(1) + '" y="' + (c + y).toFixed(1) + '" text-anchor="' + (anchor || 'middle') + '" dominant-baseline="central">' + t + '</text>'; }
+    function stacked(ic, t, xm) {   // icon over label, centred between the ring and the OBD bar
+      var top = yc(Math.abs(xm)), mid = (top + yS) / 2 + g.H * 0.004, gapIL = g.H * 0.006, hh = isz + gapIL + fs;
       return icon(ic, xm, mid - hh / 2 + isz / 2) + text(t, xm, mid + hh / 2 - fs / 2);
     }
     var x1 = wc + gap, xm = x1 + sw * 0.52;
+    // OBD bar: engine icon + label side by side
+    var bfs = Math.round(Math.min(g.H * 0.03, obdH * 0.38)), bisz = Math.round(obdH * 0.5), bMid = yS + gap + (yB - yS - gap) / 2, tw = 3 * bfs * 0.95, bx0 = -(bisz + bfs * 0.5 + tw) / 2;
     var h = '<svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '">' +
       '<g class="rb" id="btnApps"><path class="rb-bg" d="' + seg(-wo, -x1, -1) + '"/>' + stacked('grid', 'APPS', -xm) + '</g>' +
       '<g class="rb rb-m" id="btnMusic"><path class="rb-bg" d="' + seg(-wc, wc, 0) + '"/>' + stacked('music', 'MUSIC', 0) + '</g>' +
-      '<g class="rb" id="btnSettings"><path class="rb-bg" d="' + seg(x1, wo, 1) + '"/>' + stacked('settings', 'SETTINGS', xm) + '</g></svg>';
+      '<g class="rb" id="btnSettings"><path class="rb-bg" d="' + seg(x1, wo, 1) + '"/>' + stacked('settings', 'SETTINGS', xm) + '</g>' +
+      '<g class="rb rb-obd" id="btnObd"><path class="rb-bg" d="' + bar() + '"/>' + icon('engine', bx0 + bisz / 2, bMid, bisz) + text('OBD', bx0 + bisz + bfs * 0.5, bMid, 'start', bfs) + '</g></svg>';
     var el = $('#ring'); el.innerHTML = h;
     el.style.left = (g.cx - R) + 'px'; el.style.top = (g.cy - R) + 'px'; el.style.width = el.style.height = S + 'px';
   }
@@ -203,7 +212,7 @@
       var b = e.target.closest ? e.target.closest('.rb') : null;
       if (!b) { var p = e.target; while (p && p !== this && !(p.classList && p.classList.contains('rb'))) p = p.parentNode; b = p !== this ? p : null; }
       if (!b) return;
-      if (b.id === 'btnApps') NC.overlay.open('ovApps'); else if (b.id === 'btnMusic') NC.music.open(); else NC.settings.open();
+      if (b.id === 'btnApps') NC.overlay.open('ovApps'); else if (b.id === 'btnMusic') NC.music.open(); else if (b.id === 'btnObd') NC.overlay.open('ovEngine'); else NC.settings.open();
     });
   }
   /* radio shortcut (wheel-key action): show the radio panel and power it on */
@@ -422,16 +431,8 @@
     });
   }
 
-  function engineOverlay() {
-    var o = NC.st.obd, live = o.state === 'live';
-    function pid(lbl, v, u) { return '<div class="pid' + (v == null || !live ? ' na' : '') + '"><b>' + (v == null || !live ? '--' : v) + '<small>' + u + '</small></b><span>' + lbl + '</span></div>'; }
-    $('#pidGrid').innerHTML = pid('RPM', o.rpm != null ? Math.round(o.rpm) : null, '') + pid('SPEED', o.spd != null ? Math.round(o.spd) : null, 'KM/H') + pid('COOLANT', o.cool != null ? Math.round(o.cool) : null, '°C') +
-      pid('BATTERY', o.volt != null ? o.volt.toFixed(1) : null, 'V') + pid('ENGINE LOAD', o.load != null ? Math.round(o.load) : null, '%') + pid('THROTTLE', o.thr != null ? Math.round(o.thr) : null, '%') +
-      pid('INTAKE AIR', o.iat != null ? Math.round(o.iat) : null, '°C') + pid(o.maf != null ? 'MAF' : 'MAP', o.maf != null ? o.maf.toFixed(1) : o.map != null ? Math.round(o.map) : null, o.maf != null ? 'G/S' : 'KPA') + pid('FUEL NOW', NC.eng.fuelTxt, NC.eng.fuelUnit);
-    var c = $('#obdChip2'); c.textContent = live ? 'LIVE · ' + (o.proto || 'OBD-II') : (o.state || 'OFF').toUpperCase(); c.className = 'chip ' + (live ? 'live' : '');
-    var mil = $('#milState');
-    mil.className = 'mil ' + (live ? (o.mil ? 'on' : 'okk') : ''); mil.innerHTML = NC.svg('engine') + (live ? (o.mil ? 'Check-engine light ON · ' + (o.dtcN || '?') + ' code(s)' : 'Check-engine light off') : 'Connect OBD to read codes');
-  }
+  function engineOverlay() { if (NC.obdPage) NC.obdPage.render(); }
+
   function dtcSetup() {
     $('#btnReadDtc').addEventListener('click', function () { $('#dtcList').innerHTML = '<div class="muted">Reading…</div>'; NC.call('obdDtc'); });
     $('#btnClearDtc').addEventListener('click', function () {

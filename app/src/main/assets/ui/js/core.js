@@ -95,7 +95,7 @@
     viz: { style: 'mirror', reactive: true, sens: 1 },
     gauge: { max: 200, rpmMax: 7000, redline: 6200 },
     engine: { preset: '1.4 VVT-i (4ZZ-FE)', disp: 1.398, fuel: 'petrol', ve: 0.85 },
-    obd: { addr: '', name: '', auto: true },
+    obd: { addr: '', name: '', auto: true, price: 1.85, items: [], best100: 0 },
     limits: [30, 50, 70, 90, 110, 130],
     limitIdx: 3,
     limitOn: true,

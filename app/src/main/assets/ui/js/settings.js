@@ -12,7 +12,7 @@
   function tog(path) { return '<button class="tog' + (get(path) ? ' on' : '') + '" data-tog="' + path + '"></button>'; }
   function opts(path, list) { var v = get(path); return '<div class="opts" data-opts="' + path + '">' + list.map(function (o) { return '<button data-v="' + o[0] + '"' + (String(v) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
   function rng(path, min, max, step, fmt) { var v = get(path); return '<div class="rng"><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" data-rng="' + path + '" data-fmt="' + (fmt || '') + '"><output>' + fmtv(v, fmt) + '</output></div>'; }
-  function fmtv(v, f) { v = parseFloat(v); return f === '%' ? Math.round(v * 100) + '%' : f === 's' ? v + ' s' : f === 'm' ? v + ' min' : f === 'V' ? v.toFixed(1) + ' V' : f === 'C' ? v + '°C' : f === 'k' ? v + ' km/h' : f === 'rpm' ? v + ' rpm' : f === 'x' ? v.toFixed(2) + '×' : String(v); }
+  function fmtv(v, f) { v = parseFloat(v); return f === '%' ? Math.round(v * 100) + '%' : f === 's' ? v + ' s' : f === 'm' ? v + ' min' : f === 'V' ? v.toFixed(1) + ' V' : f === 'C' ? v + '°C' : f === 'k' ? v + ' km/h' : f === 'rpm' ? v + ' rpm' : f === 'x' ? v.toFixed(2) + '×' : f === '€' ? v.toFixed(2) + ' €/L' : String(v); }
   function num(path, step, min, max, fmt) { return '<div class="num" data-num="' + path + '" data-step="' + step + '" data-min="' + min + '" data-max="' + max + '" data-fmt="' + (fmt || '') + '"><button data-d="-1">−</button><span>' + fmtv(get(path), fmt) + '</span><button data-d="1">+</button></div>'; }
   function txt(path, ph, cls) { return '<input class="txt ' + (cls || '') + '" data-txt="' + path + '" value="' + NC.esc(get(path) || '') + '" placeholder="' + NC.esc(ph || '') + '">'; }
   function sec(title, body, note) { return '<div class="set-sec"><h4>' + title + '</h4>' + (note ? '<p class="note">' + note + '</p>' : '') + body + '</div>'; }
@@ -126,7 +126,19 @@
       '<div style="text-align:right">' + btn('CONNECT NOW', 'obdConnect') + ' ' + btn('DISCONNECT', 'obdDisconnect', 'warn') + '</div>',
       'On your PX5, pair the ELM327 in the stock Bluetooth app → OBD page (PIN 1234 or 0000), then pick it here.') +
       sec('ENGINE PROFILE', '<div class="opts" style="text-align:left;max-width:none;margin-bottom:1rem">' + presets.map(function (p) { return '<button data-eng="' + p.join('|') + '"' + (S().engine.preset === p[0] ? ' class="on"' : '') + '>' + p[0] + '</button>'; }).join('') + '</div>' +
-        row('Displacement', 'Litres, for fuel estimate when no MAF', num('engine.disp', 0.001, 0.8, 3.5)) + row('Fuel', '', opts('engine.fuel', [['petrol', 'Petrol'], ['diesel', 'Diesel']])) + row('RPM scale', '', num('gauge.rpmMax', 500, 5000, 9000, 'rpm')));
+        row('Displacement', 'Litres, for fuel estimate when no MAF', num('engine.disp', 0.001, 0.8, 3.5)) + row('Fuel', '', opts('engine.fuel', [['petrol', 'Petrol'], ['diesel', 'Diesel']])) + row('RPM scale', '', num('gauge.rpmMax', 500, 5000, 9000, 'rpm'))) +
+      sec('OBD PAGE', row('Fuel price', 'For cost per km and drive cost', num('obd.price', 0.01, 0.5, 4, '€')) +
+        row('Best 0–100', O.best100 ? O.best100.toFixed(1) + ' s' : 'No run yet', O.best100 ? btn('RESET', 'best100Reset', 'warn') : '') + obdItems(),
+        'Tick the values to show on the LIVE tab and use ▲ to move them up. Long-press the tiles on the OBD page to reset min / max.');
+  };
+  function obdItems() {
+    var O = S().obd, M = NC.OBD_METRICS || {}, cur = O.items && O.items.length ? O.items.slice() : (NC.OBD_DEFAULT || []).slice();
+    var rest = Object.keys(M).filter(function (k) { return cur.indexOf(k) < 0 && ['rpm', 'spd', 'cool'].indexOf(k) < 0; });
+    return '<div class="obd-items">' + cur.concat(rest).map(function (k, i) {
+      var on = cur.indexOf(k) >= 0;
+      return '<div class="li"><button class="tog' + (on ? ' on' : '') + '" data-oit="' + k + '"></button><div class="nm">' + NC.esc(M[k].l) + (M[k].u ? '<small>' + NC.esc(M[k].u) + '</small>' : '') + '</div>' +
+        (on && i > 0 ? '<button class="ib sm" data-oup="' + k + '">' + NC.svg('up') + '</button>' : '') + '</div>';
+    }).join('') + '</div>';
   };
   R.places = function () {
     var navs = [['com.waze', 'Waze'], ['com.google.android.apps.maps', 'Google Maps'], ['com.sygic.aura', 'Sygic'], ['net.osmand', 'OsmAnd']].filter(function (n) { return NC.hasApp(n[0]) || !NC.apps.length; });
@@ -226,6 +238,12 @@
       if (d.hmv) { var hm = d.hmv.split(':'); move(S().halves[hm[0]], hm[1], +d.d); NC.save(); NC.emit('rebuild'); render(); return; }
       if (d.eng) { var e2 = d.eng.split('|'); S().engine.preset = e2[0]; S().engine.disp = +e2[1]; S().engine.fuel = e2[2]; S().gauge.redline = +e2[3]; S().alerts.shift.rpm = Math.min(S().alerts.shift.rpm, +e2[3] - 500); NC.save(); render(); return; }
       if (d.keydel) { delete S().keys.map[d.keydel]; NC.save(); pushKeys(); render(); return; }
+      if (d.oit || d.oup) {
+        var O = S().obd, cur = O.items && O.items.length ? O.items.slice() : NC.OBD_DEFAULT.slice();
+        if (d.oit) { var ix = cur.indexOf(d.oit); if (ix >= 0) cur.splice(ix, 1); else cur.push(d.oit); }
+        else { var j = cur.indexOf(d.oup); if (j > 0) { cur.splice(j - 1, 0, cur.splice(j, 1)[0]); } }
+        O.items = cur; NC.save(); render(); return;
+      }
       if (d.scdel) { S().shortcuts.splice(+d.scdel, 1); NC.save(); NC.emit('rebuild'); render(); return; }
       if (d.scmv) { var sc = S().shortcuts, si = +d.scmv; if (si > 0) { sc.splice(si - 1, 0, sc.splice(si, 1)[0]); NC.save(); NC.emit('rebuild'); render(); } return; }
       if (d.act) act(d.act, t);
@@ -258,6 +276,7 @@
     if (a === 'permLoc') NC.call('perm', 'loc');
     if (a === 'permBt') NC.call('perm', 'bt');
     if (a === 'home') NC.call('chooseHome');
+    if (a === 'best100Reset') { S().obd.best100 = 0; NC.save(); render(); return; }
     if (a === 'radioOpen') NC.call('radioCmd', 'open');
     if (a === 'seekNext') NC.call('radioCmd', 'next');
     if (a === 'seekPrev') NC.call('radioCmd', 'prev');

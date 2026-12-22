@@ -12,7 +12,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Method;
+import java.io.File;
+import java.io.FileWriter;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -41,6 +47,23 @@ public class ObdManager {
             map = Double.NaN, iat = Double.NaN, load = Double.NaN, thr = Double.NaN;
     volatile boolean mil; volatile int dtcN;
     private boolean hasMaf = true, hasMap = true, can = true;
+
+    /* ---- extended readings: polled only if the car says it supports them ---- */
+    private final boolean[] sup = new boolean[0x61];
+    private volatile boolean supKnown;
+    /** key → { pid, data bytes } in polling order; decoded in decode(). */
+    private static final String[][] EXT = {
+        {"stft", "0106", "1"}, {"ltft", "0107", "1"}, {"timing", "010E", "1"}, {"o2s1", "0114", "2"}, {"o2s2", "0115", "2"},
+        {"fuelsys", "0103", "2"}, {"absLoad", "0143", "2"}, {"lambda", "0144", "2"}, {"relThr", "0145", "1"}, {"pedal", "0149", "1"},
+        {"baro", "0133", "1"}, {"ecuV", "0142", "2"}, {"ambient", "0146", "1"}, {"fuelLvl", "012F", "1"}, {"catT", "013C", "2"},
+        {"runtime", "011F", "2"}, {"distMil", "0121", "2"}, {"distClr", "0131", "2"}, {"warmups", "0130", "1"}
+    };
+    private final Map<String, Double> ext = new LinkedHashMap<>();
+    private volatile JSONArray monitors = new JSONArray();
+    private int extIdx;
+
+    /* ---- drive recording (CSV in the app's files folder, no storage permission needed) ---- */
+    private volatile FileWriter rec; private volatile String recFile = ""; private volatile int recRows;
 
     ObdManager(Context c) { ctx = c; }
 
@@ -130,11 +153,15 @@ public class ObdManager {
             r = cmd("0100", 10000);
             if (!r.contains("4100")) throw new IOException("ECU not responding — ignition on?");
         }
-        long sup = 0;
-        try { int k = r.indexOf("4100"); sup = Long.parseLong(r.substring(k + 4, k + 12), 16); } catch (Exception ignored) { }
-        if (sup != 0) {
-            hasMaf = (sup & (1L << (32 - 0x10))) != 0;
-            hasMap = (sup & (1L << (32 - 0x0B))) != 0;
+        long bits = 0;
+        try { int k = r.indexOf("4100"); bits = Long.parseLong(r.substring(k + 4, k + 12), 16); } catch (Exception ignored) { }
+        if (bits != 0) {
+            hasMaf = (bits & (1L << (32 - 0x10))) != 0;
+            hasMap = (bits & (1L << (32 - 0x0B))) != 0;
+            markSupported(0, bits);
+            if (sup[0x20]) markSupported(0x20, bitmap("0120"));
+            if (sup[0x40]) markSupported(0x40, bitmap("0140"));
+            supKnown = true;
         }
         String dp = cmd("ATDPN", 1000).replace("A", "");
         int pn = 0; try { pn = Integer.parseInt(dp.substring(0, 1), 16); } catch (Exception ignored) { }
@@ -142,6 +169,50 @@ public class ObdManager {
         String[] names = {"Auto", "SAE J1850 PWM", "SAE J1850 VPW", "ISO 9141-2", "ISO 14230-4 KWP", "ISO 14230-4 KWP fast",
                 "ISO 15765-4 CAN 11/500", "ISO 15765-4 CAN 29/500", "ISO 15765-4 CAN 11/250", "ISO 15765-4 CAN 29/250"};
         proto = pn >= 0 && pn < names.length ? names[pn] : "OBD-II";
+    }
+
+    private long bitmap(String p) throws IOException {
+        String r = cmd(p, 2000); int k = r.indexOf("4" + p.substring(1));
+        if (k < 0) return 0;
+        try { return Long.parseLong(r.substring(k + 4, k + 12), 16); } catch (Exception e) { return 0; }
+    }
+    private void markSupported(int base, long bits) {
+        for (int i = 1; i <= 32; i++) if ((bits & (1L << (32 - i))) != 0 && base + i < sup.length) sup[base + i] = true;
+    }
+    private boolean supported(String p) {
+        if (!supKnown) return true;
+        try { int n = Integer.parseInt(p.substring(2), 16); return n < sup.length && sup[n]; } catch (Exception e) { return false; }
+    }
+
+    /** Raw value → engineering units (NaN stays NaN). */
+    private static double decode(String key, double v) {
+        if (Double.isNaN(v)) return v;
+        switch (key) {
+            case "stft": case "ltft": return (v - 128) * 100 / 128.0;           // %
+            case "timing": return v / 2.0 - 64;                                   // ° before TDC
+            case "o2s1": case "o2s2": return ((long) v >> 8) / 200.0;           // V
+            case "fuelsys": return ((long) v >> 8) & 0xFF;                        // status bits of system 1
+            case "absLoad": return v * 100 / 255.0;                               // % (can exceed 100)
+            case "lambda": return v * 2 / 65536.0;                                // commanded equivalence ratio
+            case "relThr": case "pedal": case "fuelLvl": return v * 100 / 255.0;
+            case "ecuV": return v / 1000.0;
+            case "ambient": return v - 40;
+            case "catT": return v / 10.0 - 40;
+            default: return v;                                                    // kPa, s, km, count
+        }
+    }
+
+    /** 0101 bytes B–D → readiness monitors (spark-ignition engine). */
+    private void readiness(long v) {
+        try {
+            int b = (int) ((v >> 16) & 0xFF), c = (int) ((v >> 8) & 0xFF), d = (int) (v & 0xFF);
+            JSONArray a = new JSONArray();
+            String[] cont = {"Misfire", "Fuel system", "Components"};
+            for (int i = 0; i < 3; i++) if ((b & (1 << i)) != 0) a.put(new JSONObject().put("n", cont[i]).put("done", (b & (1 << (i + 4))) == 0));
+            String[] nc = {"Catalyst", "Heated catalyst", "Evaporative system", "Secondary air", "A/C refrigerant", "O2 sensor", "O2 sensor heater", "EGR / VVT"};
+            for (int i = 0; i < 8; i++) if ((c & (1 << i)) != 0) a.put(new JSONObject().put("n", nc[i]).put("done", (d & (1 << i)) == 0));
+            monitors = a;
+        } catch (Exception ignored) { }
     }
 
     private void poll() throws IOException {
@@ -154,10 +225,17 @@ public class ObdManager {
             double s = pid("010D", 1); spd = s;
             if (hasMaf) { double m = pid("0110", 2); maf = Double.isNaN(m) ? m : m / 100.0; }
             else if (hasMap) map = pid("010B", 1);
+            double t = pid("0111", 1); thr = Double.isNaN(t) ? t : t * 100 / 255.0;
+            for (int k = 0, tries = 0; k < 2 && tries < EXT.length; tries++) {   // two supported extra readings per cycle
+                String[] e = EXT[extIdx]; extIdx = (extIdx + 1) % EXT.length;
+                if (!supported(e[1])) continue;
+                double v = decode(e[0], pid(e[1], Integer.parseInt(e[2])));
+                synchronized (ext) { if (Double.isNaN(v)) ext.remove(e[0]); else ext.put(e[0], v); }
+                k++;
+            }
             if (n % 3 == 0) {
                 double c = pid("0105", 1); cool = Double.isNaN(c) ? c : c - 40;
                 double l = pid("0104", 1); load = Double.isNaN(l) ? l : l * 100 / 255.0;
-                double t = pid("0111", 1); thr = Double.isNaN(t) ? t : t * 100 / 255.0;
                 double ia = pid("010F", 1); iat = Double.isNaN(ia) ? ia : ia - 40;
                 if (!hasMaf && !hasMap) map = pid("010B", 1);
             }
@@ -165,8 +243,9 @@ public class ObdManager {
                 String v = cmd("ATRV", 1500).replace("V", "");
                 try { volt = Double.parseDouble(v); } catch (Exception ignored) { }
                 double st = pid("0101", 4);
-                if (!Double.isNaN(st)) { long a = ((long) st >> 24) & 0xFF; mil = (a & 0x80) != 0; dtcN = (int) (a & 0x7F); }
+                if (!Double.isNaN(st)) { long a = ((long) st >> 24) & 0xFF; mil = (a & 0x80) != 0; dtcN = (int) (a & 0x7F); readiness((long) st); }
             }
+            writeRow();
             n++;
         }
     }
@@ -239,6 +318,7 @@ public class ObdManager {
 
     private void clearValues() {
         rpm = spd = cool = volt = maf = map = iat = load = thr = Double.NaN;
+        synchronized (ext) { ext.clear(); }
     }
 
     private void closeQuietly() {
@@ -255,10 +335,77 @@ public class ObdManager {
                 o.put("proto", proto).put("mil", mil).put("dtcN", dtcN);
                 put(o, "rpm", rpm); put(o, "spd", spd); put(o, "cool", cool); put(o, "volt", volt); put(o, "maf", maf);
                 put(o, "map", map); put(o, "iat", iat); put(o, "load", load); put(o, "thr", thr);
+                JSONObject x = new JSONObject();
+                synchronized (ext) { for (Map.Entry<String, Double> e : ext.entrySet()) x.put(e.getKey(), e.getValue()); }
+                o.put("ext", x).put("mon", monitors);
             }
+            o.put("rec", new JSONObject().put("on", rec != null).put("file", recFile).put("rows", recRows));
             return o.toString();
         } catch (Exception e) { return "{\"state\":\"off\"}"; }
     }
+    /* ---------------- drive recording ---------------- */
+    private static final String[] COLS = {"rpm", "spd", "cool", "iat", "load", "thr", "maf", "map", "volt"};
+    synchronized String record(boolean on) {
+        try {
+            if (!on) {
+                if (rec != null) { rec.close(); rec = null; }
+                // make it show up straight away over USB and in file managers
+                try { android.media.MediaScannerConnection.scanFile(ctx, new String[]{recFile}, null, null); } catch (Exception ignored) { }
+                return recFile;
+            }
+            if (rec != null) return recFile;
+            File dir = logDir();
+            File f = new File(dir, "drive-" + new SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(new Date()) + ".csv");
+            FileWriter w = new FileWriter(f);
+            StringBuilder h = new StringBuilder("time");
+            for (String c : COLS) h.append(',').append(c);
+            for (String[] e : EXT) h.append(',').append(e[0]);
+            w.write(h.append('\n').toString());
+            recFile = f.getAbsolutePath(); recRows = 0; rec = w;
+            return recFile;
+        } catch (Exception e) { rec = null; return ""; }
+    }
+    /** Download/DarthLauncher when we may write there (Android ≤ 9 with storage permission), else the app's own folder. */
+    private File logDir() {
+        File app = ctx.getExternalFilesDir("obd-logs");
+        if (app == null) app = new File(ctx.getFilesDir(), "obd-logs");
+        File dir = app;
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 29 && ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                File dl = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "DarthLauncher");
+                if (dl.exists() || dl.mkdirs()) {
+                    dir = dl;
+                    // move logs recorded before the permission was given
+                    File[] old = app.listFiles();
+                    if (old != null) for (File f : old) if (f.getName().endsWith(".csv")) {
+                        File to = new File(dl, f.getName());
+                        if (f.renameTo(to) || copy(f, to)) { f.delete(); try { android.media.MediaScannerConnection.scanFile(ctx, new String[]{to.getAbsolutePath()}, null, null); } catch (Exception ignored) { } }
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+    private static boolean copy(File a, File b) {
+        try (java.io.FileInputStream i = new java.io.FileInputStream(a); java.io.FileOutputStream o = new java.io.FileOutputStream(b)) {
+            byte[] buf = new byte[8192]; int n; while ((n = i.read(buf)) > 0) o.write(buf, 0, n); return true;
+        } catch (Exception e) { return false; }
+    }
+
+    private void writeRow() {
+        FileWriter w = rec;
+        if (w == null) return;
+        try {
+            double[] base = {rpm, spd, cool, iat, load, thr, maf, map, volt};
+            StringBuilder sb = new StringBuilder(new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date()));
+            for (double v : base) sb.append(',').append(Double.isNaN(v) ? "" : String.format(Locale.US, "%.2f", v));
+            synchronized (ext) { for (String[] e : EXT) { Double v = ext.get(e[0]); sb.append(',').append(v == null ? "" : String.format(Locale.US, "%.3f", v)); } }
+            w.write(sb.append('\n').toString());
+            if (++recRows % 20 == 0) w.flush();
+        } catch (Exception ignored) { }
+    }
+
     private static void put(JSONObject o, String k, double v) throws Exception { if (!Double.isNaN(v)) o.put(k, v); }
 
     String devicesJson(Context c) {

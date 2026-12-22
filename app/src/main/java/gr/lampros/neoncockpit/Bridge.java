@@ -135,6 +135,17 @@ public class Bridge {
     @JavascriptInterface public String obdDisconnect() { app.obd.stop(); return "1"; }
     @JavascriptInterface public String obdDtc() { app.obd.request("dtc"); return "1"; }
     @JavascriptInterface public String obdClear() { app.obd.request("clear"); return "1"; }
+    /** Start / stop logging the drive to a CSV file; returns the file path. */
+    @JavascriptInterface public String obdRecord(String on) {
+        boolean start = "1".equals(on);
+        // first recording: ask once for storage so the file can go to Download/DarthLauncher (else the app's own folder)
+        if (start && Build.VERSION.SDK_INT < 29 && !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE) && !app.prefs.getBoolean("askedStorage", false)) {
+            app.prefs.edit().putBoolean("askedStorage", true).apply();
+            perm("storage");
+            return "ask";
+        }
+        return app.obd.record(start);
+    }
 
     /* ---------------- wheel keys ---------------- */
     @JavascriptInterface public String setKeys(String json) { app.keys.configure(json); app.prefs.edit().putString("keys", json).apply(); return "1"; }
@@ -174,6 +185,7 @@ public class Bridge {
             o.put("mic", granted(Manifest.permission.RECORD_AUDIO));
             o.put("bt", Build.VERSION.SDK_INT < 31 || granted("android.permission.BLUETOOTH_CONNECT"));
             o.put("notif", Util.notificationAccess(act));
+            o.put("storage", Build.VERSION.SDK_INT >= 29 || granted(Manifest.permission.WRITE_EXTERNAL_STORAGE));
             o.put("home", isDefaultHome());
             return o.toString();
         } catch (Exception e) { return "{}"; }
@@ -188,6 +200,7 @@ public class Bridge {
         if ("loc".equals(which)) p = new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
         else if ("mic".equals(which)) p = new String[]{Manifest.permission.RECORD_AUDIO};
         else if ("bt".equals(which) && Build.VERSION.SDK_INT >= 31) p = new String[]{"android.permission.BLUETOOTH_CONNECT"};
+        else if ("storage".equals(which) && Build.VERSION.SDK_INT < 29) p = new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE};
         else return "1";
         act.runOnUiThread(new Runnable() { @Override public void run() { act.requestPermissions(p, 7); } });
         return "1";

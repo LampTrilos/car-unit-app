@@ -16,7 +16,7 @@
   ];
   var radio = { on: true, band: 'FM', freq: 99.5, ch: 3 };
   var dtcs = ['P0171', 'P0420'];
-  var obdState = 'live';
+  var rec = false, obdState = 'live';
 
   function artURL(h) {
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
@@ -95,8 +95,12 @@
       var s = t(), spd = speedAt(s), rpm = spd < 1 ? 780 + 30 * Math.sin(s * 3) : 1100 + (spd % 42) * 95 + 400 * Math.sin(s * .9);
       if (s % 160 > 40 && s % 160 < 47) rpm = 2500 + (s % 160 - 40) * 520; // simulate a hard pull to show shift lights
       var cool = Math.min(89, 40 + s * 1.2);
-      return JSON.stringify({ state: 'live', proto: 'ISO 15765-4 CAN', rpm: rpm, spd: spd, cool: cool, volt: 14.1 + .1 * Math.sin(s), maf: rpm / 800 * 2.6 * (spd > 1 ? 1.4 : 1), map: 35 + rpm / 120, iat: 24, load: 22 + (spd % 30), thr: 14 + (spd % 20), mil: true, dtcN: 2, fuelSys: 'Closed loop', ts: Date.now() });
+      return JSON.stringify({ state: 'live', proto: 'ISO 15765-4 CAN', rpm: rpm, spd: spd, cool: cool, volt: 14.1 + .1 * Math.sin(s), maf: rpm / 800 * 2.6 * (spd > 1 ? 1.4 : 1), map: 35 + rpm / 120, iat: 24, load: 22 + (spd % 30), thr: 14 + (spd % 20), mil: true, dtcN: 2, ts: Date.now(),
+        ext: { stft: 3 * Math.sin(s * 1.3) + (Math.random() - .5) * 2, ltft: 4.7, timing: 8 + (spd % 20) / 2, o2s1: .45 + .4 * Math.sin(s * 5), o2s2: .68, fuelsys: cool > 60 ? 2 : 1, absLoad: 25 + (spd % 30), lambda: 1, relThr: 9 + (spd % 20), pedal: 15 + (spd % 20), baro: 101, ecuV: 14.05, fuelLvl: 62, catT: 540, runtime: s, distMil: 37, distClr: 1840, warmups: 41 },
+        mon: [{ n: 'Misfire', done: true }, { n: 'Fuel system', done: true }, { n: 'Components', done: true }, { n: 'Catalyst', done: true }, { n: 'Evaporative system', done: false }, { n: 'O2 sensor', done: true }, { n: 'O2 sensor heater', done: true }, { n: 'EGR / VVT', done: true }],
+        rec: { on: rec, file: '', rows: rec ? Math.round(s * 3) : 0 } });
     },
+    obdRecord: function (on) { rec = on === '1'; return '/storage/emulated/0/Android/data/gr.lampros.neoncockpit/files/obd-logs/drive-2026-12-22_19-30.csv'; },
     obdDevices: function () { return JSON.stringify([{ name: 'OBDII', addr: '00:1D:A5:68:98:8B' }, { name: 'Galaxy S23', addr: 'A4:C6:9A:11:22:33' }]); },
     obdConnect: function () { obdState = 'connecting'; setTimeout(function () { obdState = 'live'; }, 2500); return '1'; },
     obdDisconnect: function () { obdState = 'off'; return '1'; },

@@ -33,6 +33,17 @@ part holds two curved buttons, Apps and Settings, which meet at the very bottom.
   - keypad and contacts
   - redial, answer and hang up
   - swipe over to BT-music controls
+- **OBD page.** The OBD bar under the dial opens a full-screen page with four tabs:
+  - *Live:* RPM / speed / coolant gauges and tiles you choose and order (Settings → OBD → OBD page), each with
+    the drive's min / max (long-press a tile to reset).
+  - *Fuel mix:* live graph of short / long fuel trims and the O2 sensor, open/closed loop, target AFR,
+    fuel now, cost per km and the drive's fuel cost (set your petrol price in Settings → OBD).
+  - *Health:* check-engine light, read / clear codes, readiness monitors (emissions test), km with the light on,
+    km since codes were cleared, run time, voltages.
+  - *Performance:* power estimate from air flow, a 0–100 km/h timer (arms when stopped; best time kept), G-force.
+  - Only readings the car reports as supported are polled. **REC** logs the drive to a CSV file in
+    **Download/DarthLauncher** on the head unit (asks for storage access the first time; logs made before
+    that are moved there too). Without the permission they stay in `Android/data/gr.lampros.neoncockpit/files/obd-logs/`.
 - **Steering-wheel keys.** Wheelkey Study still learns the buttons. Darth Launcher then routes
   play/pause, next and previous to Spotify or any other player, even in the background.
   - While FM plays: the wheel ◀ ▶ keys seek stations and play/pause switches the radio off.
