@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         applyFullscreen(bridge.fullscreenPref());
+        applyCompat(bridge.compatPref());
         web.loadUrl(ORIGIN + "index.html");
     }
 
@@ -161,6 +162,12 @@ public class MainActivity extends Activity {
     void pushToJs(String type, String json) {
         if (web == null) return;
         web.evaluateJavascript("window.NC_onNative && NC_onNative(" + JSONObject.quote(type) + "," + JSONObject.quote(json) + ")", null);
+    }
+
+    void applyCompat(final boolean on) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { if (web != null) web.setLayerType(on ? View.LAYER_TYPE_SOFTWARE : View.LAYER_TYPE_HARDWARE, null); }
+        });
     }
 
     void applyFullscreen(final boolean on) {

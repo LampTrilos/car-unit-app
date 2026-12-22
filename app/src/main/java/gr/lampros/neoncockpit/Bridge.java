@@ -45,6 +45,12 @@ public class Bridge {
             app.radio.bgStart = o.optJSONObject("radio") == null || o.optJSONObject("radio").optBoolean("bgStart", true);
         } catch (Exception ignored) { }
     }
+    /** Compatibility rendering: draw the whole page on the CPU (cures GPU flicker on some head units). */
+    boolean compatPref() {
+        try { return new JSONObject(app.prefs.getString("settings", "{}")).optBoolean("compatRender", false); } catch (Exception e) { return false; }
+    }
+    @JavascriptInterface public String setCompat(String on) { act.applyCompat("1".equals(on)); return "1"; }
+
     boolean fullscreenPref() {
         try { return new JSONObject(app.prefs.getString("settings", "{}")).optBoolean("fullscreen", false); } catch (Exception e) { return false; }
     }

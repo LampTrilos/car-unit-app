@@ -49,6 +49,8 @@ public class MtcRadio {
     volatile int seekNext = 300, seekPrev = 299;
     volatile String pkg = "com.microntek.radio";
     volatile String ps = "", rt = "";      // RDS station name and radio text
+    volatile int lastRaw;                  // last frequency value the tuner reported (diagnostics)
+    private volatile long holdUntil;       // ignore stale tuner reports right after we set a frequency
     private volatile long avCheckedAt;
     private final ArrayDeque<String> log = new ArrayDeque<>();
 
@@ -74,6 +76,13 @@ public class MtcRadio {
     private void param(String kv) { App.get().car.setParam(kv); }
     private static int hz(double mhz) { return (int) Math.round(mhz * 10) * 100000; }
 
+    /** Jump straight to a frequency: through the car service and, as a second route, the audio HAL. */
+    private void setFreq(double mhz) {
+        String kv = "ctl_radio_frequency=" + hz(mhz);
+        param(kv);
+        try { am.setParameters(kv); } catch (Exception ignored) { }
+    }
+
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
         @Override public void onAudioFocusChange(int change) {
             // another player took the speakers for good: step aside like the stock radio does
@@ -88,11 +97,11 @@ public class MtcRadio {
         param("av_channel_enter=fm");
         param("ctl_radio_rds=1");
         param("ctl_radio_st=1");
-        param("ctl_radio_frequency=" + hz(freq));
-        ownFm = true; on = true; ts = System.currentTimeMillis();
+        setFreq(freq);
+        ownFm = true; on = true; ts = System.currentTimeMillis(); holdUntil = ts + 2500;
         // if the stock radio service was alive it reacts to losing focus by leaving fm — re-assert once it has
         App.get().main.postDelayed(new Runnable() {
-            @Override public void run() { if (ownFm) { param("av_channel_enter=fm"); param("ctl_radio_frequency=" + hz(freq)); } }
+            @Override public void run() { if (ownFm) { param("av_channel_enter=fm"); setFreq(freq); } }
         }, 800);
     }
 
@@ -107,8 +116,8 @@ public class MtcRadio {
         if (mhz < 87.5 || mhz > 108) return;
         mhz = Math.round(mhz * 10) / 10.0;
         if (Math.abs(mhz - freq) > 0.05) { ps = ""; rt = ""; }
-        freq = mhz; save();
-        if (!on) powerOn(); else param("ctl_radio_frequency=" + hz(mhz));
+        freq = mhz; save(); holdUntil = System.currentTimeMillis() + 1500;
+        if (!on) powerOn(); else setFreq(mhz);
     }
 
     void seek(boolean up) {
@@ -117,13 +126,15 @@ public class MtcRadio {
         param(up ? "ctl_radio_seek=up" : "ctl_radio_seek=down");
     }
 
-    void step(boolean up) {
+    /** One knob click = one 0.1 MHz step: the tuner's own step is 50 kHz, so we send it twice (the knob's proven route). */
+    synchronized void step(boolean up) {
         if (!on) return;
-        param(up ? "ctl_radio_tune=up" : "ctl_radio_tune=down");
-        // the tuner reports the new frequency; move the dial right away too
         double f = Math.round((freq + (up ? 0.1 : -0.1)) * 10) / 10.0;
         if (f > 108) f = 87.5; if (f < 87.5) f = 108;
-        freq = f; ps = ""; rt = "";
+        freq = f; ps = ""; rt = ""; holdUntil = System.currentTimeMillis() + 1200;
+        String cmd = up ? "ctl_radio_tune=up" : "ctl_radio_tune=down";
+        param(cmd); param(cmd);
+        save();
     }
 
     void command(String c) {
@@ -173,8 +184,9 @@ public class MtcRadio {
         ts = System.currentTimeMillis();
         switch (t) {
             case "freq": {
-                double f = decode(b.getInt("value", 0));
-                if (f > 0) {
+                lastRaw = b.getInt("value", 0);
+                double f = decode(lastRaw);
+                if (f > 0 && (seeking || System.currentTimeMillis() > holdUntil)) {
                     if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; }
                     freq = f;
                     if (!seeking) save();
@@ -226,10 +238,11 @@ public class MtcRadio {
         int v = raw & 0x0FFFFFFF;
         double mhz;
         if (v >= 10_000_000) mhz = v / 1_000_000.0;          // Hz
-        else if (v >= 10_000) mhz = v / 1000.0;             // kHz
-        else if (v >= 870) mhz = v / 10.0;                  // 100 kHz units (995 → 99.5)
+        else if (v >= 87_500) mhz = v / 1000.0;             // kHz
+        else if (v >= 8_750) mhz = v / 100.0;               // 10 kHz units (9950 → 99.5)
+        else if (v >= 875) mhz = v / 10.0;                  // 100 kHz units (995 → 99.5)
         else mhz = v;
-        if (mhz < 64 || mhz > 108.5) return 0;              // AM or garbage — FM only
+        if (mhz < 87.45 || mhz > 108.05) return 0;          // outside the European FM band: AM or a value we can't read
         return Math.round(mhz * 10) / 10.0;
     }
 
@@ -280,7 +293,7 @@ public class MtcRadio {
         try {
             JSONObject o = new JSONObject();
             o.put("ok", ok).put("on", on).put("band", "FM").put("ch", channel).put("ts", ts).put("ps", ps).put("rt", rt)
-             .put("st", stereo).put("seeking", seeking).put("native", true);
+             .put("st", stereo).put("seeking", seeking).put("native", true).put("raw", lastRaw);
             if (freq > 0) o.put("freq", freq);
             return o.toString();
         } catch (Exception e) { return "{}"; }

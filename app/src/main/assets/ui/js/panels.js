@@ -41,13 +41,20 @@
     var tuner = q(el, '.tuner'), tctx = tuner.getContext('2d'), presetsEl = q(el, '.presets'), lastF = null, lastDraw = '';
     // tap the tuning scale: left half steps down, right half steps up (100 kHz)
     tuner.addEventListener('click', function (e) { var r = tuner.getBoundingClientRect(); NC.radio.step(e.clientX > r.left + r.width / 2); });
+    /* the 12 buttons are built once and updated in place: rebuilding them while a finger is on one swallowed the tap */
+    var pBtns = [];
+    for (var pi = 0; pi < 12; pi++) { var pb = document.createElement('button'); pb.setAttribute('data-pi', pi); pb.innerHTML = '<b></b><small></small>'; presetsEl.appendChild(pb); pBtns.push(pb); }
+    function presetF(p) { return p && p.f ? parseFloat(String(p.f).replace(',', '.')) : NaN; }
     function renderPresets(cur) {
-      var ps = NC.S.radio.presets, h = '';
+      var ps = NC.S.radio.presets;
       for (var i = 0; i < 12; i++) {
-        var p = ps[i] || {}, on = p.f && cur && Math.abs(parseFloat(p.f) - cur) < 0.05;
-        h += '<button data-pi="' + i + '" class="' + (p.f ? (on ? 'on' : '') : 'empty') + '"><b>' + (p.f || 'P' + (i + 1)) + '</b>' + (p.f ? '<small>' + NC.esc(p.n || 'FM') + '</small>' : '') + '</button>';
+        var p = ps[i] || {}, f = presetF(p), b = pBtns[i], on = p.f && cur && Math.abs(f - cur) < 0.05;
+        var cls = p.f ? (on ? 'on' : '') : 'empty'; if (b.className.indexOf('saving') >= 0) cls += ' saving';
+        if (b.className !== cls) b.className = cls;
+        var t = p.f || 'P' + (i + 1), n = p.f ? (p.n || 'FM') : '';
+        if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+        if (b.lastChild.textContent !== n) b.lastChild.textContent = n;
       }
-      presetsEl.innerHTML = h;
     }
     renderPresets(null);
     NC.on('settings', function () { renderPresets(lastF); });
@@ -55,14 +62,14 @@
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.r) NC.radio.seek(b.dataset.r);
       else if (b.classList.contains('rP')) NC.radio.power();
-      else if (b.dataset.pi != null && !b._long) { var p = NC.S.radio.presets[+b.dataset.pi]; if (p && p.f) NC.radio.tune(parseFloat(p.f)); }
+      else if (b.dataset.pi != null && !b._long) { var p = NC.S.radio.presets[+b.dataset.pi]; if (p && p.f) NC.radio.tune(presetF(p)); }
       if (b) b._long = false;
     });
     NC.longPress(presetsEl, 'button', function (b) {
       b._long = true;
       var st = NC.st.radio; if (!st || !st.freq) { NC.toast('info', 'No station', 'Tune the radio first, then hold a preset to save it', 'p'); return; }
       NC.S.radio.presets[+b.dataset.pi] = { f: st.freq.toFixed(1), n: (NC.S.radio.presets[+b.dataset.pi] || {}).n || '' };
-      NC.save(); b.classList.add('saving'); NC.toast('radio', 'Preset ' + (+b.dataset.pi + 1) + ' saved', st.freq.toFixed(1) + ' MHz', 'ok');
+      NC.save(); b.classList.add('saving'); setTimeout(function () { b.classList.remove('saving'); }, 1200); NC.toast('radio', 'Preset ' + (+b.dataset.pi + 1) + ' saved', st.freq.toFixed(1) + ' MHz', 'ok');
     });
     function drawTuner(f) {
       var fc = NC.fitCanvas(tuner), w = fc.w, h = fc.h, C = NC.col, k = NC.glowK(), d = fc.dpr;

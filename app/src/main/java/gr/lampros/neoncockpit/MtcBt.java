@@ -264,12 +264,21 @@ public class MtcBt {
     private volatile boolean btAudio;
     boolean hasAudio() { return btAudio; }
     void takeAudio() {
-        try { ((AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).setParameters("av_channel_enter=gsm_bt"); btAudio = true; } catch (Exception ignored) { }
+        App a = App.get();
+        if (btAudio && a.car.avChannel().contains("bt")) return;
+        if (a.radio.active()) a.radio.powerOff();        // one source at a time
+        // the same route the radio uses (CarManager.setParameters through the car service)
+        a.car.setParam("av_focus_gain=gsm_bt");
+        a.car.setParam("av_channel_enter=gsm_bt");
+        // older firmwares take it through the audio HAL instead (what the stock BT app does)
+        try { ((AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).setParameters("av_channel_enter=gsm_bt"); } catch (Exception ignored) { }
+        btAudio = true;
     }
     void releaseAudio() {
         if (!btAudio) return;
         btAudio = false;
-        try { ((AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).setParameters("av_channel_exit=gsm_bt"); } catch (Exception ignored) { }
+        App.get().car.setParam("av_focus_loss=gsm_bt");
+        App.get().car.setParam("av_channel_exit=gsm_bt");
     }
 
     /** Ask the BT module to link the OBD dongle first (MTC units pair OBD through the module). */

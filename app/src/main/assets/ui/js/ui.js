@@ -87,7 +87,9 @@
       var el = $(a[0]), r = a[1]; el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px';
       $$('.pn', el).forEach(function (p) { p.style.height = r.h + 'px'; });
     });
-    var d = $('#dial'); d.style.left = (g.cx - g.Rd) + 'px'; d.style.top = (g.cy - g.Rd) + 'px'; d.style.width = d.style.height = (g.Rd * 2) + 'px';
+    // the dial's contents keep their design size and are scaled down to the (smaller) dial
+    var d = $('#dial'), L = g.dialL; d.style.left = (g.cx - L / 2) + 'px'; d.style.top = (g.cy - L / 2) + 'px'; d.style.width = d.style.height = L + 'px';
+    d.style.transform = d.style.webkitTransform = 'scale(' + g.dialF.toFixed(4) + ')';
     buildRing();
     halves.L && halves.L.go(halves.L.i, true); halves.R && halves.R.go(halves.R.i, true); dial.go && dial.go(dial.i, true);
   }
@@ -181,16 +183,17 @@
       d += outer < 0 ? ' L' + pt(b0 + rc, yB) + ' Q' + pt(b0, yB) + ' ' + pt(b0, yB - rc) : ' L' + pt(b0, yB);
       return d + ' Z';
     }
-    var isz = Math.round(g.H * 0.026), fs = Math.max(8, Math.min(Math.round(g.H * 0.02), Math.floor(sw * 0.88 / (8 * 0.9))));
+    var isz = Math.round(Math.min(g.H * 0.05, sw * 0.42)), fs = Math.max(9, Math.min(Math.round(g.H * 0.026), Math.floor(sw * 0.9 / (8 * 0.82))));
     function icon(ic, x, y) { return '<svg x="' + (c + x - isz / 2).toFixed(1) + '" y="' + (c + y - isz / 2).toFixed(1) + '" width="' + isz + '" height="' + isz + '" viewBox="0 0 24 24" class="rb-ic"><path d="' + NC.ICONS[ic] + '"/></svg>'; }
-    function text(t, x, y, anchor) { return '<text class="rb-tx" font-size="' + fs + '" x="' + (c + x).toFixed(1) + '" y="' + (c + y).toFixed(1) + '" text-anchor="' + (anchor || 'middle') + '" dominant-baseline="central">' + t + '</text>'; }
-    function stacked(ic, t, xm) { var yT = yB - g.H * 0.01 - fs / 2, yI = yT - fs / 2 - g.H * 0.004 - isz / 2; return icon(ic, xm, yI) + text(t, xm, yT); }
-    var x1 = wc + gap, xm = x1 + sw * 0.56;
-    // centre: icon + label side by side (the block is shallow there)
-    var tw = 5 * fs * 0.9, cyM = (rI + yB) / 2 + g.H * 0.004, x0 = -(isz + fs * 0.4 + tw) / 2;
+    function text(t, x, y) { return '<text class="rb-tx" font-size="' + fs + '" x="' + (c + x).toFixed(1) + '" y="' + (c + y).toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + t + '</text>'; }
+    function stacked(ic, t, xm) {   // icon over label, centred in the space between the ring and the bottom edge
+      var top = yc(Math.abs(xm)), mid = (top + yB) / 2 + g.H * 0.004, gapIL = g.H * 0.008, hh = isz + gapIL + fs;
+      return icon(ic, xm, mid - hh / 2 + isz / 2) + text(t, xm, mid + hh / 2 - fs / 2);
+    }
+    var x1 = wc + gap, xm = x1 + sw * 0.52;
     var h = '<svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '">' +
       '<g class="rb" id="btnApps"><path class="rb-bg" d="' + seg(-wo, -x1, -1) + '"/>' + stacked('grid', 'APPS', -xm) + '</g>' +
-      '<g class="rb rb-m" id="btnMusic"><path class="rb-bg" d="' + seg(-wc, wc, 0) + '"/>' + icon('music', x0 + isz / 2, cyM) + text('MUSIC', x0 + isz + fs * 0.4, cyM, 'start') + '</g>' +
+      '<g class="rb rb-m" id="btnMusic"><path class="rb-bg" d="' + seg(-wc, wc, 0) + '"/>' + stacked('music', 'MUSIC', 0) + '</g>' +
       '<g class="rb" id="btnSettings"><path class="rb-bg" d="' + seg(x1, wo, 1) + '"/>' + stacked('settings', 'SETTINGS', xm) + '</g></svg>';
     var el = $('#ring'); el.innerHTML = h;
     el.style.left = (g.cx - R) + 'px'; el.style.top = (g.cy - R) + 'px'; el.style.width = el.style.height = S + 'px';
@@ -230,7 +233,10 @@
     seek: function (dir) { NC.radio.cmd(dir === 'next' ? 'next' : 'prev'); },
     step: function (up) { NC.radio.cmd(up ? 'up' : 'down'); },
     power: function () { NC.radio.cmd('toggle'); },
-    tune: function (f) { if (f >= 87.5 && f <= 108) NC.radio.cmd('tune:' + f.toFixed(1)); }
+    tune: function (f) {
+      if (f >= 87.5 && f <= 108) { NC.radio.cmd('tune:' + f.toFixed(1)); return; }
+      NC.toast('radio', 'Preset isn\'t an FM frequency', (isNaN(f) ? 'Empty' : f) + ' — tune the station, then hold the preset to save it again', 'a', { ms: 5000 });
+    }
   };
 
   /* ================= phone (Microntek BT module) ================= */
@@ -444,15 +450,38 @@
   function pollFast() {
     var g = NC.callJ('gps'); if (g) NC.st.gps = g;
     var o = NC.callJ('obd'); if (o) NC.st.obd = o;
-    var r = NC.callJ('radio'); if (r) NC.st.radio = r;
+    var r = NC.callJ('radio'); if (r) { NC.st.radio = r; rdsLine(r); }
     NC.bg.speed = NC.speedNow();
     if (g && g.lat != null && (!NC.lastPos || Math.abs(NC.lastPos.lat - g.lat) + Math.abs(NC.lastPos.lon - g.lon) > 0.05)) {
       NC.lastPos = { lat: g.lat, lon: g.lon }; NC.store('lastPos', NC.lastPos); weather(true);
     }
   }
+  /* radio station name + radio text across the dial, on every page */
+  var rdsKey = '';
+  function rdsLine(r) {
+    var show = !!(r.on && (r.ps || r.rt)), key = show ? r.ps + '|' + r.rt : '';
+    if (key === rdsKey) return; rdsKey = key;
+    var box = $('#dRds'); box.classList.toggle('hidden', !show); $('#dial').classList.toggle('has-rds', show); if (!show) return;
+    $('#dRdsPs').textContent = r.ps || (r.freq ? r.freq.toFixed(1) : '');
+    $('#dRdsRt').textContent = r.rt || '';
+    var inner = box.firstChild; box.classList.remove('scroll');
+    if (inner.offsetWidth > box.clientWidth) { box.classList.add('scroll'); inner.style.setProperty('--mq', (box.clientWidth - inner.offsetWidth) + 'px'); }
+  }
+  /* call screen: big, centred; the unit's own small call bar can't be hidden from here */
+  function callScreen(bt) {
+    var c = bt && bt.call, inCall = !!(c && c.state > 0), ov = $('#callOv');
+    ov.classList.toggle('hidden', !inCall); if (!inCall) return;
+    var ringing = c.state === 3;
+    ov.classList.toggle('ringing', ringing);
+    $('.cl-st', ov).textContent = ringing ? 'INCOMING CALL' : c.state === 2 ? 'CALLING…' : 'ON CALL';
+    $('.cl-who', ov).textContent = c.name || c.num || 'Unknown';
+    $('.cl-num', ov).textContent = c.name ? (c.num || '') : '';
+    $('.cl-tm', ov).textContent = c.talk ? NC.fmtTime(c.talk) : '';
+    $('.cl-b.ans', ov).classList.toggle('hidden', !ringing);
+  }
   function pollMedia() {
     var m = NC.callJ('media'); if (m) { m.ts = Date.now(); NC.st.media = m; NC.viz.playing = !!m.playing; NC.viz.setArt(m.artUrl || (m.artV ? NC.ORIGIN + 'art?v=' + m.artV : '')); }
-    var b = NC.callJ('bt'); if (b) NC.st.bt = b;
+    var b = NC.callJ('bt'); if (b) { NC.st.bt = b; callScreen(b); }
     var n = NC.callJ('nav'); if (n) NC.st.nav = n;
   }
   function pollSlow() { var h = NC.callJ('btHistory'); if (h) NC.st.btHist = h; }
@@ -497,6 +526,9 @@
     NC.on('resize', layout);
     NC.on('rebuild', function () { buildDial(); rebuildHalves(); });
     NC.intro.init();
+    $('.cl-b.ans').innerHTML = NC.svg('call'); $('.cl-b.hang').innerHTML = NC.svg('hang');
+    $('#callOv').addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (b) { NC.call('btCmd', b.dataset.c); setTimeout(pollMedia, 300); } });
+    if (S().compatRender) NC.call('setCompat', '1');
     NC.settings.pushKeys();   // key map + preset frequencies for the native radio keys
     pollFast(); pollMedia(); pollSlow(); night(); weather(true);
     setInterval(pollFast, 300);

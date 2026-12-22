@@ -115,7 +115,11 @@
   D.music = function (el) {
     el.innerHTML = '<canvas class="full mVz"></canvas><div class="dm-meta"><b class="dmT">Nothing playing</b><small class="dmA"></small></div>';
     NC.viz.attach(q(el, '.mVz'), function () { return 'ringdial'; });
-    el.addEventListener('click', function () { NC.media.cmd('toggle'); });
-    return function (st) { var m = st.media || {}; q(el, '.dmT').textContent = m.title || 'Nothing playing'; q(el, '.dmA').textContent = m.artist || (m.app || ''); };
+    el.addEventListener('click', function () { var m = NC.st.media || {}; if (m.ok === false) NC.call('perm', 'notif'); else NC.media.cmd('toggle'); });
+    return function (st) {
+      var m = st.media || {}, noAccess = m.ok === false;
+      q(el, '.dmT').textContent = noAccess ? 'Can\'t see the player' : (m.title || (m.app ? m.app : 'Nothing playing'));
+      q(el, '.dmA').innerHTML = noAccess ? '<span class="dm-perm">Tap to allow notification access</span>' : NC.esc(m.title ? (m.artist || m.app || '') : '');
+    };
   };
 })();

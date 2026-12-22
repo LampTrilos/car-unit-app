@@ -141,6 +141,9 @@
     var wv = parseInt(info.webview, 10);
     return sec('LAUNCHER', row('Default home app', 'Make Darth Launcher open on Home', (p.home ? '<span class="chip live">DEFAULT</span>' : '') + btn('SET', 'home')) +
       row('Hide system bar', 'Full-screen (swipe down from the top to show it)', tog('fullscreen'))) +
+      sec('DISPLAY', row('Text size', 'Side panels, menus and messages', num('uiScale', 0.05, 0.9, 1.7, 'x')) +
+        row('Centre circle size', 'Smaller leaves more room for the side panels', num('dialSize', 0.05, 0.45, 1, '%')) +
+        row('Compatibility rendering', 'Draws on the CPU instead of the graphics chip. Try it if the screen flickers (slower animations)', tog('compatRender'))) +
       sec('PERMISSIONS', row('Location (GPS)', 'Speed, trip, weather, night mode', st(p.loc) + btn('GRANT', 'permLoc')) + row('Notification access', 'Now playing & navigation turns', st(p.notif) + btn('OPEN', 'permNotif')) +
         row('Microphone / audio', 'Real audio visualizer', st(p.mic) + btn('GRANT', 'permMic')) + row('Bluetooth', 'OBD dongle', st(p.bt) + btn('GRANT', 'permBt'))) +
       sec('ABOUT', row('Darth Launcher', 'Version ' + (info.ver || '1.0'), '') + row('Android', NC.esc(info.android || '') + ' · ' + NC.esc(info.model || ''), '') +
@@ -156,6 +159,8 @@
     if (/^(halves|dial\.pages|shortcuts)/.test(path)) NC.emit('rebuild');
     if (/^(colors|glow|scanlines|perf|night|wall)/.test(path)) { NC.applyLook(); NC.wall.sync(); }
     if (path === 'fullscreen') NC.call('setFullscreen', S().fullscreen ? '1' : '0');
+    if (path === 'uiScale' || path === 'dialSize') NC.fit();
+    if (path === 'compatRender') NC.call('setCompat', S().compatRender ? '1' : '0');
     if (path === 'keys' || /^keys|^radio\.seek|^radio\.presets/.test(path)) pushKeys();
   }
   function pushKeys() { NC.call('setKeys', JSON.stringify({ on: S().keys.on, map: S().keys.map, skipWhenRadio: S().keys.skipWhenRadio, seekNext: S().radio.seekNext, seekPrev: S().radio.seekPrev, radioPkg: S().radio.pkg, musicPkg: S().music.pkg, presets: S().radio.presets.map(function (p) { return p.f || ''; }) })); }

@@ -198,7 +198,7 @@ body .i-pause{display:none}
 .big-btn small{display:block;font-size:1.3rem;color:rgba(var(--tx),.4)}
 
 /* ============ dial ============ */
-#dial{position:absolute;border-radius:50%}
+#dial{position:absolute;border-radius:50%;-webkit-transform-origin:50% 50%;transform-origin:50% 50%}
 .d-track{position:absolute;top:0;left:0;width:100%;height:100%}
 .dp{position:absolute;top:0;left:0;width:100%;height:100%;white-space:normal;opacity:0;visibility:hidden;-webkit-transition:opacity .35s,visibility 0s .35s;transition:opacity .35s,visibility 0s .35s}
 .dp.on{opacity:1;visibility:visible;-webkit-transition:opacity .35s;transition:opacity .35s}
@@ -454,7 +454,7 @@ body.tex-leather .r-freq small{color:rgb(var(--p))}
 .rb-m{color:rgb(var(--a))}
 .rb-m .rb-bg{fill:rgba(var(--a),.12);stroke:rgba(var(--a),.6)}
 .rb-m:active .rb-bg{fill:rgba(var(--a),.35)}
-.rb-tx{fill:rgba(var(--tx),.85);font-family:var(--orb);font-weight:700;letter-spacing:.15em;pointer-events:none}
+.rb-tx{fill:rgba(var(--tx),.9);font-family:var(--orb);font-weight:700;letter-spacing:.06em;pointer-events:none}
 body.dual #btnApps{color:rgb(var(--a))}
 body.dual #btnApps .rb-bg{fill:rgba(var(--a),.12);stroke:rgba(var(--a),.6)}
 body.dual #btnApps:active .rb-bg{fill:rgba(var(--a),.35)}
@@ -488,3 +488,31 @@ body.has-wall .ib:not(.big){background:rgba(0,0,0,.3)}
 /* nav page: hint when Android hides the directions from us */
 .dn-perm{font-size:1.3rem;color:rgba(var(--a),.9);margin-top:1rem;pointer-events:auto}
 .dn-perm u{cursor:pointer}
+
+/* RDS line across the bottom of every dial page while the radio plays */
+.d-rds{position:absolute;left:17%;right:17%;top:19%;text-align:center;overflow:hidden;white-space:nowrap;pointer-events:none;z-index:2;padding:.4rem 1.4rem;border-radius:2rem;background:rgba(0,0,0,.45);border:1px solid rgba(var(--a),.35)}
+.d-rds-in{display:inline-block}
+.d-rds b{font-family:var(--orb);font-size:2.8rem;letter-spacing:.15rem;color:rgb(var(--a));margin-right:1.2rem}
+.d-rds span{font-size:2.5rem;color:rgba(var(--tx),.9)}
+#dial.has-rds .cold-chip{visibility:hidden}
+.d-rds.scroll .d-rds-in{-webkit-animation:marq 14s linear infinite;animation:marq 14s linear infinite}
+
+/* call screen */
+#callOv{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;background:rgba(0,0,0,.72)}
+#callOv.hidden{display:none}
+.cl-box{text-align:center;padding:3rem 5rem;border-radius:3rem;background:rgba(var(--bg),.96);border:2px solid rgba(var(--ok),.55);box-shadow:0 0 4rem rgba(var(--ok),.35)}
+.cl-st{font-family:var(--orb);font-size:1.6rem;letter-spacing:.4rem;color:rgb(var(--ok))}
+.cl-who{font-size:5.2rem;font-weight:700;color:#fff;margin-top:1rem;line-height:1.1;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-num{font-family:var(--orb);font-size:2.6rem;color:rgba(var(--tx),.8);margin-top:.6rem;letter-spacing:.15rem}
+.cl-tm{font-family:var(--orb);font-size:2.2rem;color:rgba(var(--tx),.6);margin-top:.6rem;min-height:2.6rem}
+.cl-btns{margin-top:2.4rem;font-size:0}
+.cl-b{width:11rem;height:11rem;border-radius:50%;border:0;margin:0 2.4rem;color:#fff;display:inline-block;vertical-align:middle}
+.cl-b svg{width:5rem;height:5rem;fill:currentColor}
+.cl-b.ans{background:#1fbf5a;box-shadow:0 0 3rem rgba(31,191,90,.6)}
+.cl-b.hang{background:#e0303a;box-shadow:0 0 3rem rgba(224,48,58,.6)}
+.cl-b.hidden{display:none}
+#callOv.ringing .cl-b.ans{-webkit-animation:ringp 1s ease-in-out infinite;animation:ringp 1s ease-in-out infinite}
+
+/* music page hint when Android hides the player from us */
+.dm-perm{display:block;margin-top:.8rem;font-size:1.3rem;color:rgb(var(--a))}
+.cl-b svg,.cl-b svg path{fill:#fff}

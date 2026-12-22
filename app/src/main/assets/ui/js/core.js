@@ -78,9 +78,10 @@
     palette: 'ice',
     colors: NC.deep(NC.PALETTES.ice),
     glow: 1,
-    scanlines: true,
+    scanlines: false,
     motionGrid: true,
-    perf: 'balanced',                  // smooth | balanced | lite  (PX5: balanced)
+    perf: 'smooth',                    // smooth | balanced | lite
+    uiScale: 1.25, dialSize: 0.6, compatRender: false,
     clock24: true,
     night: { mode: 'auto', dim: 0.28 },  // auto | on | off
     intro: {
@@ -146,6 +147,7 @@
   };
   NC.S = NC.merge(NC.deep(NC.DEFAULTS), NC.load('settings', {}));
   while (NC.S.radio.presets.length < 12) NC.S.radio.presets.push({ f: '', n: '' });   // older saves had 8
+  if (!NC.S.mig2) { NC.S.mig2 = 1; NC.S.scanlines = false; if (NC.S.perf === 'balanced') NC.S.perf = 'smooth'; NC.store('settings', NC.S); }
   var saveT = 0;
   NC.save = function () { clearTimeout(saveT); saveT = setTimeout(function () { NC.store('settings', NC.S); }, 250); NC.emit('settings', NC.S); };
   NC.resetSettings = function () { NC.S = NC.deep(NC.DEFAULTS); NC.store('settings', NC.S); NC.applyLook(); NC.emit('settings', NC.S); };
@@ -175,24 +177,28 @@
   /* layout geometry (CSS px): centre dial, crescent halves, menu */
   NC.geo = {};
   function fit() {
-    var w = window.innerWidth, h = window.innerHeight;
-    NC.scale = Math.min(w / 1024, h / 600);
+    var w = window.innerWidth, h = window.innerHeight, base = Math.min(w / 1024, h / 600);
+    var K = NC.clamp(+NC.S.uiScale || 1.25, 0.9, 1.7);          // text size of the side panels and overlays
+    NC.scale = base * K;
     document.documentElement.style.fontSize = (10 * NC.scale) + 'px';
     var g = NC.geo, m = Math.max(4, Math.round(h * 0.012));   // tight outer margin
     g.W = w; g.H = h; g.cx = w / 2;
-    var rem = 10 * NC.scale, minHalf = 24 * rem, band = h * 0.045, ringGap = h * 0.008, gapB = h * 0.012, btn = h * 0.072;   // halves keep ≥ ~24rem of width
-    g.Rd = Math.min(h * 0.465 * 0.8, g.cx - h * 0.012 - m - h * 0.011 - minHalf - ringGap - band - gapB,   // dial radius
-                    (h - 2 * m - 2 * (ringGap + band) - 2 * gapB - btn) / 2);
+    var band = h * 0.034, ringGap = h * 0.007, gapB = h * 0.012;
+    // the centre dial (60% of its earlier size); its contents are drawn at the original design size and scaled down
+    var dialPct = NC.clamp(+NC.S.dialSize || 0.6, 0.45, 1);
+    g.Rd = h * 0.372 * dialPct;
     g.ringIn = g.Rd + ringGap; g.ringOut = g.ringIn + band;   // full decorative ring around the dial
     g.Rb = g.ringOut + gapB;                                  // bite radius (gap between ring and halves)
-    g.bIn = g.ringOut + gapB; g.bOut = g.bIn + btn;            // Apps/Settings cradle: top follows the ring (radius bIn), flat bottom bOut below centre
-    g.bSeg = g.bIn * 0.36; g.bGap = Math.max(2, h * 0.005);  // width of each of the three blocks, gap between them
-    g.bW = g.bSeg * 1.5 + g.bGap; g.bFl = h * 0.008;         // half-width of the whole cradle, slight outward flare at the bottom
-    g.bCut = g.bOut + gapB;
     g.pTop = m; g.pBot = h - m;
-    g.cy = Math.min(h * 0.5, g.pBot - g.bOut);
-    // each arc spans up to 56° from the bottom, but never so far up that its notch reaches the panel content
-    g.arcA = Math.min(56, Math.asin(Math.min(1, (g.Rb + h * 0.006) / g.bCut)) * 180 / Math.PI - 2);
+    g.cy = h * 0.5;
+    g.dialL = 2 * h * 0.372 * K;                              // logical size of the dial's contents (design size in the new rem)
+    g.dialF = 2 * g.Rd / g.dialL;                             // …and the scale that fits it into the dial
+    // Apps / Music / Settings cradle: top follows the ring, reaches down to the screen's bottom edge
+    g.bIn = g.ringOut + gapB; g.bOut = g.pBot - g.cy;
+    g.bW = Math.min(g.bIn * 0.82, g.bIn - gapB * 2); g.bGap = Math.max(2, h * 0.005); g.bFl = h * 0.008;
+    g.bSeg = (g.bW - g.bGap) / 1.5;
+    g.bCut = g.bOut + gapB;
+    g.arcA = 56;
     g.pInner = g.Rd * 0.42;           // how far the half tucks under the dial (from centre)
     g.L = { x: m, y: g.pTop, w: g.cx - g.pInner - m, h: g.pBot - g.pTop };
     g.R = { x: g.cx + g.pInner, y: g.pTop, w: g.cx - g.pInner - m, h: g.pBot - g.pTop };
@@ -202,6 +208,7 @@
 
     NC.emit('resize');
   }
+  NC.fit = fit;
   window.addEventListener('resize', fit);
   fit();
 
