@@ -33,7 +33,7 @@ public class MediaListener extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        if (!NAV.contains(sbn.getPackageName())) return;
+        if (!NAV.contains(sbn.getPackageName())) { legacyPlayer(sbn); return; }
         Notification n = sbn.getNotification();
         boolean nav = (n.flags & Notification.FLAG_ONGOING_EVENT) != 0
                 || Notification.CATEGORY_NAVIGATION.equals(n.category);
@@ -52,8 +52,31 @@ public class MediaListener extends NotificationListenerService {
         App.get().push("nav", App.get().media.navJson());
     }
 
+    /** A music app that shows an ongoing notification but has no media session (e.g. Winamp). */
+    private void legacyPlayer(StatusBarNotification sbn) {
+        try {
+            String pkg = sbn.getPackageName();
+            if (pkg.equals(getPackageName()) || pkg.equals("android") || pkg.startsWith("com.android") || pkg.startsWith("com.microntek")) return;
+            Notification n = sbn.getNotification();
+            if ((n.flags & Notification.FLAG_ONGOING_EVENT) == 0) return;
+            Bundle e = n.extras;
+            if (e != null && e.get(Notification.EXTRA_MEDIA_SESSION) != null) return;   // has a session: MediaHub reads it directly
+            String tpl = e == null ? null : e.getString(Notification.EXTRA_TEMPLATE);
+            String p = pkg.toLowerCase();
+            boolean player = Notification.CATEGORY_TRANSPORT.equals(n.category) || (tpl != null && tpl.contains("MediaStyle"))
+                    || p.contains("winamp") || p.contains("music") || p.contains("player") || p.contains("audio") || p.contains("mp3") || p.contains("poweramp");
+            if (!player || e == null) return;
+            String title = str(e.getCharSequence(Notification.EXTRA_TITLE)), text = str(e.getCharSequence(Notification.EXTRA_TEXT));
+            if (title.isEmpty() && text.isEmpty()) return;
+            Bitmap icon = null;
+            try { Icon li = n.getLargeIcon(); if (li != null) icon = draw(li.loadDrawable(this)); } catch (Exception ignored) { }
+            App.get().media.setLegacy(pkg, title, text, icon);
+        } catch (Exception ignored) { }
+    }
+
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
+        App.get().media.clearLegacy(sbn.getPackageName());
         if (NAV.contains(sbn.getPackageName()) && sbn.getPackageName().equals(App.get().media.navPkg)) {
             App.get().media.setNav(false, null, null, null, null, null);
             App.get().push("nav", App.get().media.navJson());

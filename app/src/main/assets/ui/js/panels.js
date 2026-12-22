@@ -39,6 +39,8 @@
       '<div class="row-c r-ctl"><button class="ib" data-r="prev">' + NC.svg('seekL') + '</button><button class="ib big rP">' + NC.svg('power') + '</button><button class="ib" data-r="next">' + NC.svg('seekR') + '</button></div>' +
       '<div class="presets grow"></div>';
     var tuner = q(el, '.tuner'), tctx = tuner.getContext('2d'), presetsEl = q(el, '.presets'), lastF = null, lastDraw = '';
+    // tap the tuning scale: left half steps down, right half steps up (100 kHz)
+    tuner.addEventListener('click', function (e) { var r = tuner.getBoundingClientRect(); NC.radio.step(e.clientX > r.left + r.width / 2); });
     function renderPresets(cur) {
       var ps = NC.S.radio.presets, h = '';
       for (var i = 0; i < 12; i++) {
@@ -87,7 +89,7 @@
       q(el, '.rN').textContent = r.ps || (pre && pre.n) || (r.ch ? 'Preset ' + r.ch : on ? 'FM' : 'Radio is off');
       var rtEl = q(el, '.rT'), rtTxt = on ? (r.rt || '') : '';
       if (rtEl.textContent !== rtTxt) { rtEl.textContent = rtTxt; var box = rtEl.parentNode; box.classList.toggle('scroll', rtEl.offsetWidth > box.clientWidth); box.style.setProperty('--mq', (box.clientWidth - rtEl.offsetWidth) + 'px'); }
-      var chip = q(el, '#rChip'); chip.textContent = NC.radio.tuning ? 'TUNING' : on ? (r.st ? 'STEREO' : 'ON AIR') : 'OFF'; chip.className = 'chip ' + (NC.radio.tuning ? 'busy' : on ? 'live' : '');
+      var chip = q(el, '#rChip'); chip.textContent = on && r.seeking ? 'SEEKING' : on ? (r.st ? 'STEREO' : 'ON AIR') : 'OFF'; chip.className = 'chip ' + (on && r.seeking ? 'busy' : on ? 'live' : '');
       var key = f + '|' + NC.S.radio.presets.map(function (p) { return p.f; }).join(',') + '|' + NC.scale;
       if (key !== lastDraw) { drawTuner(f); lastDraw = key; }
       if (f !== lastF) { lastF = f; renderPresets(f); }
@@ -100,7 +102,7 @@
       '<div class="bt-dev"><i></i><span class="btName">Not connected</span></div><div class="bt-pages grow"></div>';
     var pages = q(el, '.bt-pages'), sub = 'calls', lastHist = '', callsEl, musicEl, callEl;
     pages.style.display = 'flex'; pages.style.flexDirection = 'column';
-    pages.innerHTML = '<div class="bt-calls grow"><div class="calls grow"></div><div class="row-c bt-actions">' +
+    pages.innerHTML = '<div class="bt-calls grow"><div class="calls scrolly grow"></div><div class="row-c bt-actions">' +
       '<button class="ib" data-a="pad">' + NC.svg('keypad') + '</button><button class="ib" data-a="book">' + NC.svg('contacts') + '</button><button class="ib" data-a="redial">' + NC.svg('redial') + '</button><button class="ib" data-a="app">' + NC.svg('bt') + '</button></div></div>' +
       '<div class="bt-music hidden grow"><div class="np-top"><div class="np-art">' + NC.svg('music') + '</div><div class="np-meta"><div class="np-t btT">—</div><div class="np-a btA">Phone audio</div><div class="np-app">BLUETOOTH AUDIO</div></div></div>' +
       '<div class="row-c" style="margin-top:2.4rem"><button class="ib" data-m="prev">' + NC.svg('prev') + '</button><button class="ib big btPlay" data-m="toggle">' + playIcons() + '</button><button class="ib" data-m="next">' + NC.svg('next') + '</button></div></div>' +
@@ -136,8 +138,7 @@
         q(el, '.icT').textContent = c.talk ? NC.fmtTime(c.talk) : '';
         var ans = q(el, '.icAns'); ans.classList.toggle('hidden', c.state !== 3); ans.classList.toggle('ring-pulse', c.state === 3);
       }
-      var rows = Math.max(3, Math.floor((q(el, '.bt-pages').clientHeight - 60 * NC.scale) / (56 * NC.scale)));
-      var hist = (st.btHist || []).slice(0, rows), key = JSON.stringify(hist);
+      var hist = (st.btHist || []).slice(0, 60), key = JSON.stringify(hist);
       if (key !== lastHist) {
         lastHist = key;
         q(el, '.calls').innerHTML = hist.length ? hist.map(function (h) {

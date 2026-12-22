@@ -70,6 +70,9 @@
       if (c === 'next') radio.freq = Math.min(108, +(radio.freq + 0.7).toFixed(1));
       if (c === 'prev') radio.freq = Math.max(87.5, +(radio.freq - 0.7).toFixed(1));
       if (c === 'toggle') radio.on = !radio.on;
+      if (c === 'on') radio.on = true; if (c === 'off') radio.on = false;
+      if (c === 'up') radio.freq = Math.min(108, +(radio.freq + 0.1).toFixed(1)); if (c === 'down') radio.freq = Math.max(87.5, +(radio.freq - 0.1).toFixed(1));
+      if (c.indexOf('tune:') === 0) { radio.freq = parseFloat(c.slice(5)); radio.on = true; }
       return '1';
     },
     fft: function () {

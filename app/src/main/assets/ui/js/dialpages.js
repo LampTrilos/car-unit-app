@@ -65,12 +65,13 @@
 
   D.nav = function (el) {
     el.innerHTML = '<div class="ctr dn-act hidden"><div class="dn-arw">' + NC.svg('nav') + '</div><div class="dn-dist"></div><div class="dn-road"></div><div class="dn-eta"></div></div>' +
-      '<div class="ctr dn-idle"><div class="dn-arw" style="width:7rem;height:7rem;opacity:.7">' + NC.svg('nav') + '</div><div class="clk-d" style="margin-top:.4rem">NO ACTIVE ROUTE</div>' +
+      '<div class="ctr dn-idle"><div class="dn-arw" style="width:7rem;height:7rem;opacity:.7">' + NC.svg('nav') + '</div><div class="clk-d" style="margin-top:.4rem">NO ACTIVE ROUTE</div><div class="dn-perm hidden">Directions need notification access — <u data-perm="1">allow</u></div>' +
       '<div class="row-c"><button class="big-btn" data-n="home"><span class="ic">' + NC.svg('home') + '</span>Home</button><button class="big-btn" data-n="work"><span class="ic">' + NC.svg('work') + '</span>Work</button></div></div>';
-    el.addEventListener('click', function (e) { var b = e.target.closest('[data-n]'); if (b) { e.stopPropagation(); NC.navigate(b.dataset.n); } else if (NC.st.nav && NC.st.nav.active) NC.call('launch', NC.st.nav.pkg); });
+    el.addEventListener('click', function (e) { if (e.target.closest('[data-perm]')) { e.stopPropagation(); NC.call('perm', 'notif'); return; } var b = e.target.closest('[data-n]'); if (b) { e.stopPropagation(); NC.navigate(b.dataset.n); } else if (NC.st.nav && NC.st.nav.active) NC.call('launch', NC.st.nav.pkg); });
     return function (st) {
       var n = st.nav || {};
       q(el, '.dn-act').classList.toggle('hidden', !n.active); q(el, '.dn-idle').classList.toggle('hidden', !!n.active);
+      q(el, '.dn-perm').classList.toggle('hidden', !(st.media && st.media.ok === false));
       if (n.active) {
         q(el, '.dn-dist').textContent = n.title || ''; q(el, '.dn-road').textContent = n.text || ''; q(el, '.dn-eta').textContent = n.sub || '';
         var a = q(el, '.dn-arw'); if (n.iconV) { a.innerHTML = ''; a.style.backgroundImage = 'url("' + NC.ORIGIN + 'navicon?v=' + n.iconV + '")'; }

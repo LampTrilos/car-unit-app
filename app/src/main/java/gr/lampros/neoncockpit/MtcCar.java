@@ -23,7 +23,7 @@ public class MtcCar {
 
     private static final String DESC = "android.microntek.ICarService";
     private static final String CB_DESC = "android.microntek.ICarManageCallback";
-    private static final int T_GET_STRING_STATE = 11, T_REGISTER_CALLBACK = 15;
+    private static final int T_GET_STRING_STATE = 11, T_REGISTER_CALLBACK = 15, T_SET_PARAMETERS = 17, T_GET_PARAMETERS = 18;
 
     private final App app;
     private IBinder svc;
@@ -82,6 +82,40 @@ public class MtcCar {
         } finally { d.recycle(); r.recycle(); }
     }
 
+    /** CarManager.setParameters("key=value") — how MTC apps drive the radio tuner and switch audio sources. */
+    void setParam(String kv) {
+        IBinder s = svc;
+        remember("set", kv);
+        if (s != null) {
+            Parcel d = Parcel.obtain(), r = Parcel.obtain();
+            try {
+                d.writeInterfaceToken(DESC);
+                d.writeString(kv);
+                s.transact(T_SET_PARAMETERS, d, r, 0);
+                r.readException();
+                return;
+            } catch (Throwable ignored) {
+            } finally { d.recycle(); r.recycle(); }
+        }
+        // no car service: the audio HAL accepts the same strings on most MTC firmwares
+        try { ((android.media.AudioManager) app.getSystemService(android.content.Context.AUDIO_SERVICE)).setParameters(kv); } catch (Throwable ignored) { }
+    }
+
+    String getParam(String key) {
+        IBinder s = svc;
+        if (s == null) return null;
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(DESC);
+            d.writeString(key);
+            s.transact(T_GET_PARAMETERS, d, r, 0);
+            r.readException();
+            return r.readString();
+        } catch (Throwable e) {
+            return null;
+        } finally { d.recycle(); r.recycle(); }
+    }
+
     /** Which source owns the audio right now ("fm", "music", "gsm_bt", "sys", …), or "" if unknown. */
     String avChannel() { String s = getString("av_channel"); return s == null ? "" : s; }
 
@@ -92,13 +126,22 @@ public class MtcCar {
             app.keys.onKey(b.getInt("value", -1), "car");
             return;
         }
-        // RDS: accept whatever the firmware calls it (ps / psn / psname / rds… and rt / radiotext)
+        if ("Radio".equals(type)) { app.radio.onCarRadio(b); return; }
+        // other firmwares: accept RDS under whatever name they use
         if (b != null && (type.toLowerCase().contains("radio") || type.toLowerCase().contains("rds"))) app.radio.takeRds(b);
+    }
+
+    private synchronized void remember(String type, String text) {
+        log.addLast(type + ' ' + text);
+        while (log.size() > 40) log.removeFirst();
     }
 
     private synchronized void remember(String type, Bundle b) {
         StringBuilder sb = new StringBuilder(type);
-        if (b != null) for (String k : b.keySet()) sb.append(' ').append(k).append('=').append(String.valueOf(b.get(k)));
+        if (b != null) for (String k : b.keySet()) {
+            Object v = b.get(k);
+            sb.append(' ').append(k).append('=').append(v instanceof byte[] ? new String((byte[]) v, java.nio.charset.Charset.forName("ISO-8859-1")).trim() : String.valueOf(v));
+        }
         log.addLast(sb.toString());
         while (log.size() > 40) log.removeFirst();
     }

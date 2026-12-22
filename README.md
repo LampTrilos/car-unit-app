@@ -19,8 +19,9 @@ part holds two curved buttons, Apps and Settings, which meet at the very bottom.
   Now playing, Engine (OBD), Trip + weather, Shortcuts, Navigation. Each half has its own list
   (Settings → Halves).
 - **FM radio.** A minimal panel with 12 presets (hold a preset to save the current station),
-  seek, power and a tuner strip.
-  - Works with the stock Microntek radio, through the same broadcasts Agama uses.
+  seek, power and a tuner strip (tap its left/right side to step 100 kHz).
+  - Native: the launcher drives the FM tuner itself through the Microntek car service, so the stock Radio app
+    never opens. Presets tune directly, power really switches the radio off, and the tuning knob keeps working.
   - Shows the RDS station name and scrolling radio text whenever the firmware shares them
     (Settings → Radio → *Radio diagnostics* lists everything the radio reports).
   - The tuning knob keeps working, and the panel follows it live.
@@ -34,7 +35,7 @@ part holds two curved buttons, Apps and Settings, which meet at the very bottom.
   - swipe over to BT-music controls
 - **Steering-wheel keys.** Wheelkey Study still learns the buttons. Neon Cockpit then routes
   play/pause, next and previous to Spotify or any other player, even in the background.
-  - It leaves the keys to the radio when FM is the active source.
+  - While FM plays: the wheel ◀ ▶ keys seek stations and play/pause switches the radio off.
   - Settings → Wheel keys has *Learn* to map extra buttons.
 - **OBD-II (ELM327 Bluetooth).** Coolant, battery/charging voltage, RPM, load, throttle,
   intake air and live fuel use.
@@ -90,7 +91,7 @@ app/src/main/
     ├── Bridge            JS ↔ Android API (window.CarBridge)
     ├── App               process singletons + screen-on (ACC) handling
     ├── CockpitService    quiet foreground service keeping wheel keys/OBD alive
-    ├── MtcRadio          com.microntek.radio.report, irkey seek, hct.radio.power.switch
+    ├── MtcRadio          native FM tuner control (car-service parameters), RDS, knob keys
     ├── MtcBt             Microntek BT module via raw binder (android.microntek.mtcser)
     ├── KeyRouter         wheel keys → media session controls
     ├── MtcCar            Microntek car service (PX5 key events, active audio source)
@@ -145,9 +146,9 @@ Open `app/src/main/assets/ui/` with any static web server, for example
 
 ## Notes & limits
 
-- **Radio presets.** The Microntek radio has no public "tune to frequency" command.
-  A preset tap seeks toward the saved frequency until it's reached; if seek can't find it, the Radio app opens.
-  The knob, the radio's own presets and its seek all keep working as before.
+- **Radio.** The tuner commands (`av_channel_enter=fm`, `ctl_radio_frequency=<Hz>`, `ctl_radio_seek`, `ctl_radio_tune`,
+  RDS reports `psn` / `rt`) are the ones MTC replacement radio apps send through `CarManager.setParameters`.
+  Radio diagnostics (Settings → Radio) lists every command sent and every report received.
 - **The Microntek BT interface** isn't documented. Transaction codes come from the community projects
   `f1xpl/MtcDialer` and `asb72/Microntek.Bluetooth`.
 - **Real-audio visualizer.** Some firmwares block it. The visualizer then animates synthetically,

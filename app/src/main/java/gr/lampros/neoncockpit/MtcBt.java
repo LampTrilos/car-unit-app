@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.media.AudioManager;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.provider.Settings;
@@ -249,12 +250,26 @@ public class MtcBt {
             case "answer": callVoid(T_ANSWER, null); break;
             case "hangup": callVoid(hf == 3 ? T_REJECT : T_HANGUP, null); break;
             case "redial": callVoid(T_REDIAL, null); break;
-            case "music_toggle": callVoid(T_AV_PLAY_PAUSE, null); avPlaying = !avPlaying; break;
-            case "music_next": callVoid(T_AV_NEXT, null); break;
-            case "music_prev": callVoid(T_AV_PREV, null); break;
+            case "music_toggle": takeAudio(); callVoid(T_AV_PLAY_PAUSE, null); avPlaying = !avPlaying; break;
+            case "music_next": takeAudio(); callVoid(T_AV_NEXT, null); break;
+            case "music_prev": takeAudio(); callVoid(T_AV_PREV, null); break;
+            case "release": releaseAudio(); break;
             case "sync": syncAsked = true; callVoid(T_SYNC_PHONEBOOK, null); break;
             default: break;
         }
+    }
+
+    /* ---- audio routing: the MTC unit only plays phone (A2DP) audio while the "gsm_bt" source is active.
+       The stock BT app enters it in onCreate and exits in onDestroy; we do the same around BT music use. ---- */
+    private volatile boolean btAudio;
+    boolean hasAudio() { return btAudio; }
+    void takeAudio() {
+        try { ((AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).setParameters("av_channel_enter=gsm_bt"); btAudio = true; } catch (Exception ignored) { }
+    }
+    void releaseAudio() {
+        if (!btAudio) return;
+        btAudio = false;
+        try { ((AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).setParameters("av_channel_exit=gsm_bt"); } catch (Exception ignored) { }
     }
 
     /** Ask the BT module to link the OBD dongle first (MTC units pair OBD through the module). */

@@ -180,13 +180,14 @@
     document.documentElement.style.fontSize = (10 * NC.scale) + 'px';
     var g = NC.geo, m = Math.max(4, Math.round(h * 0.012));   // tight outer margin
     g.W = w; g.H = h; g.cx = w / 2;
-    var rem = 10 * NC.scale, minHalf = 24 * rem, band = h * 0.045, ringGap = h * 0.008, gapB = h * 0.012, btn = h * 0.06;   // halves keep ≥ ~24rem of width
+    var rem = 10 * NC.scale, minHalf = 24 * rem, band = h * 0.045, ringGap = h * 0.008, gapB = h * 0.012, btn = h * 0.072;   // halves keep ≥ ~24rem of width
     g.Rd = Math.min(h * 0.465 * 0.8, g.cx - h * 0.012 - m - h * 0.011 - minHalf - ringGap - band - gapB,   // dial radius
                     (h - 2 * m - 2 * (ringGap + band) - 2 * gapB - btn) / 2);
     g.ringIn = g.Rd + ringGap; g.ringOut = g.ringIn + band;   // full decorative ring around the dial
     g.Rb = g.ringOut + gapB;                                  // bite radius (gap between ring and halves)
     g.bIn = g.ringOut + gapB; g.bOut = g.bIn + btn;            // Apps/Settings cradle: top follows the ring (radius bIn), flat bottom bOut below centre
-    g.bW = g.bIn * 0.39; g.bFl = h * 0.008;                   // half-width of the pair, slight outward flare at the bottom
+    g.bSeg = g.bIn * 0.36; g.bGap = Math.max(2, h * 0.005);  // width of each of the three blocks, gap between them
+    g.bW = g.bSeg * 1.5 + g.bGap; g.bFl = h * 0.008;         // half-width of the whole cradle, slight outward flare at the bottom
     g.bCut = g.bOut + gapB;
     g.pTop = m; g.pBot = h - m;
     g.cy = Math.min(h * 0.5, g.pBot - g.bOut);

@@ -143,7 +143,11 @@
     if (el.offsetParent === null) return false;
     var r = el.getBoundingClientRect(), box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
     var p = el.parentNode;
-    while (p && p !== document.body) { if (p.classList && (p.classList.contains('half') || p.id === 'dial')) { box = p.getBoundingClientRect(); break; } p = p.parentNode; }
+    while (p && p !== document.body) {
+      if (p.classList && p.classList.contains('dp') && !p.classList.contains('on')) return false;
+      if (p.classList && (p.classList.contains('half') || p.id === 'dial')) { box = p.getBoundingClientRect(); break; }
+      p = p.parentNode;
+    }
     var ix = Math.min(r.right, box.right) - Math.max(r.left, box.left), iy = Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top);
     return r.width > 0 && ix > r.width * 0.5 && iy > r.height * 0.5;
   }

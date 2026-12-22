@@ -198,10 +198,11 @@ body .i-pause{display:none}
 .big-btn small{display:block;font-size:1.3rem;color:rgba(var(--tx),.4)}
 
 /* ============ dial ============ */
-#dial{position:absolute;border-radius:50%;overflow:hidden;-webkit-mask-image:-webkit-radial-gradient(white,black)}
-.d-track{position:absolute;top:0;left:0;height:100%;white-space:nowrap;transition:-webkit-transform .5s cubic-bezier(.2,.9,.25,1);transition:transform .5s cubic-bezier(.2,.9,.25,1)}
-.d-track.drag{transition:none}
-.dp{position:relative;display:inline-block;vertical-align:top;height:100%;white-space:normal;overflow:hidden}
+#dial{position:absolute;border-radius:50%}
+.d-track{position:absolute;top:0;left:0;width:100%;height:100%}
+.dp{position:absolute;top:0;left:0;width:100%;height:100%;white-space:normal;opacity:0;visibility:hidden;-webkit-transition:opacity .35s,visibility 0s .35s;transition:opacity .35s,visibility 0s .35s}
+.dp.on{opacity:1;visibility:visible;-webkit-transition:opacity .35s;transition:opacity .35s}
+.d-track.drag .dp{-webkit-transition:none;transition:none}
 .dp canvas.full{position:absolute;top:0;left:0;width:100%;height:100%}
 .d-dots{position:absolute;left:0;right:0;bottom:6.5%;text-align:center;font-size:0}
 .d-dots i{display:inline-block;width:.6rem;height:.6rem;border-radius:.3rem;margin:0 .35rem;background:rgba(var(--tx),.2);transition:all .3s}
@@ -414,7 +415,6 @@ body.lite #scan{display:none}
 .pn .presets.grow{grid-auto-rows:minmax(4.2rem,6rem);-ms-flex-line-pack:center;align-content:center}
 .pn .presets.grow button{height:auto}
 .pn .r-main{margin-bottom:.4rem}
-.pn .calls.grow{overflow:hidden}
 .pn .vizc.grow{height:auto;min-height:6rem}
 .pn .tiles.grow{grid-auto-rows:1fr}
 .pn .tiles.grow .tile{display:-webkit-box;display:flex;-webkit-box-orient:vertical;flex-direction:column;-webkit-box-pack:center;justify-content:center}
@@ -451,6 +451,9 @@ body.tex-leather .r-freq small{color:rgb(var(--p))}
 .rb-bg{fill:rgba(var(--p),.10);stroke:rgba(var(--p),.55);stroke-width:1.2;-webkit-transition:fill .15s;transition:fill .15s}
 .rb:active .rb-bg{fill:rgba(var(--p),.35)}
 .rb-ic{fill:currentColor;pointer-events:none}
+.rb-m{color:rgb(var(--a))}
+.rb-m .rb-bg{fill:rgba(var(--a),.12);stroke:rgba(var(--a),.6)}
+.rb-m:active .rb-bg{fill:rgba(var(--a),.35)}
 .rb-tx{fill:rgba(var(--tx),.85);font-family:var(--orb);font-weight:700;letter-spacing:.15em;pointer-events:none}
 body.dual #btnApps{color:rgb(var(--a))}
 body.dual #btnApps .rb-bg{fill:rgba(var(--a),.12);stroke:rgba(var(--a),.6)}
@@ -470,3 +473,18 @@ body.has-wall .ib:not(.big){background:rgba(0,0,0,.3)}
 .pn .r-main{text-align:center}
 .pn .r-freq{-webkit-box-pack:center;justify-content:center}
 .pn .r-freq small{margin-right:-1.9rem}
+
+/* BT calls: larger text, the list scrolls (a swipe at its top/bottom still changes the panel) */
+.pn .calls.grow,.calls.scrolly{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;min-height:0}
+.calls.scrolly::-webkit-scrollbar{width:.4rem}
+.calls.scrolly::-webkit-scrollbar-thumb{background:rgba(var(--p),.35);border-radius:.2rem}
+.call{height:6.6rem;padding:0 1rem;margin-bottom:.6rem}
+.call .ct{width:3.6rem;height:3.6rem;margin-right:1.2rem}
+.call .ct svg{width:2rem;height:2rem}
+.call .cn b{font-size:2.3rem;line-height:1.15}
+.call .cn small{font-size:1.6rem}
+.call .cc svg{width:2.6rem;height:2.6rem}
+.bt-dev{font-size:1.8rem}
+/* nav page: hint when Android hides the directions from us */
+.dn-perm{font-size:1.3rem;color:rgba(var(--a),.9);margin-top:1rem;pointer-events:auto}
+.dn-perm u{cursor:pointer}

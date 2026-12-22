@@ -23,6 +23,7 @@ public class KeyRouter {
     private final Map<Integer, String> map = new HashMap<>();
     private volatile boolean on = true, skipWhenRadio = true;
     volatile boolean learn;
+    volatile String[] presets = new String[0];   // preset frequencies, for the unit's preset buttons
 
     KeyRouter(App a) { app = a; }
 
@@ -53,6 +54,8 @@ public class KeyRouter {
             app.radio.seekNext = o.optInt("seekNext", 300);
             app.radio.seekPrev = o.optInt("seekPrev", 299);
             String rp = o.optString("radioPkg", ""); if (!rp.isEmpty()) app.radio.pkg = rp;
+            org.json.JSONArray pa = o.optJSONArray("presets");
+            if (pa != null) { String[] p = new String[pa.length()]; for (int i = 0; i < p.length; i++) p[i] = pa.optString(i, ""); presets = p; }
         } catch (Exception ignored) { }
     }
 
@@ -68,6 +71,8 @@ public class KeyRouter {
         if (code == app.radio.sentCode && System.currentTimeMillis() - app.radio.sentAt < 600) return;
 
         if (learn) { learn = false; app.push("key", "{\"code\":" + code + "}"); return; }
+        // the radio's own keys (tuning knob, seek, preset buttons) while FM plays — we run the tuner now
+        if (app.radio.onKey(code, presets)) return;
         if (!on) return;
         String a;
         synchronized (this) { a = map.get(code); }
@@ -76,8 +81,12 @@ public class KeyRouter {
         switch (a) {
             case "playpause": case "next": case "prev":
                 String av = app.car.avChannel();
-                // FM is the active source: the radio app handles its own keys (seek / presets).
-                if (skipWhenRadio && (av.contains("fm") || av.contains("radio") || (av.isEmpty() && app.radio.active() && !app.media.otherPlaying()))) return;
+                // FM is the active source: wheel next/prev seek stations, play/pause switches the radio off.
+                if (app.radio.active() && (av.contains("fm") || (av.isEmpty() && !app.media.otherPlaying()))) {
+                    app.radio.command("playpause".equals(a) ? "toggle" : a);
+                    app.push("radio", app.radio.stateJson());
+                    return;
+                }
                 // Phone Bluetooth audio is the source: the MTC BT app handles its own keys.
                 if (av.contains("bt") || (av.isEmpty() && app.bt.av == 2 && !app.media.otherPlaying())) return;
                 if (!app.media.otherPlaying() && app.media.lastPlayingPkg() == null) return;

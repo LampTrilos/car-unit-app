@@ -4,75 +4,219 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-
+import android.content.SharedPreferences;
+import android.media.AudioManager;
 import android.os.Bundle;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.nio.charset.Charset;
 import java.util.ArrayDeque;
 import java.util.Iterator;
 import java.util.Locale;
 
 /**
- * Microntek (MTCD/MTCE, PX5) stock radio integration — the same channel Agama uses.
+ * Native FM radio for Microntek (MTCD/MTCE, PX5) units: we drive the tuner ourselves through the
+ * car service, exactly like the replacement radio apps do — the stock Radio app is never opened.
  *
- *  Listen:  com.microntek.radio.report  type=content → freq = (band << 28) | frequency, channel = preset
- *                                       type=power   → state = on/off
- *           com.microntek.canbusdisplay type=radio   → fre, index (backup source)
- *  Control: com.microntek.irkeyDown keyCode = seek next/prev (PX5: 300/299)
- *           hct.radio.power.switch  → toggles the radio on/off (mute)
+ *  Audio source:  av_focus_gain=fm + av_channel_enter=fm   (off: av_focus_loss=fm + av_channel_exit=fm)
+ *  Tuning:        ctl_radio_frequency=<Hz>   e.g. 99.5 MHz → 99500000
+ *                 ctl_radio_seek=up|down     ctl_radio_tune=up|down (one 100 kHz step)
+ *  Options:       ctl_radio_rds=1  ctl_radio_st=1 (stereo)  ctl_radio_af  ctl_radio_loc  ctl_radio_ta
+ *  Reports:       car-service callback type "Radio", bundle type = freq (value Hz) | psn / rt (value byte[])
+ *                 | stereo | seek_start / seek_found / seek_end …
+ *  Keys:          KeyDown 311/312 = tuning knob down/up, 276/278 = seek down/up, 283…288 = presets 1…6
  *
- * The physical tuning knob is handled by the MCU + radio service directly, so it keeps
- * working; every change it makes arrives here as a report and the UI follows live.
+ * Reports from the stock radio app (com.microntek.radio.report) are still read, so the panel also
+ * follows the stock app if someone starts it.
  */
 public class MtcRadio {
 
+    private static final Charset LATIN1 = Charset.forName("ISO-8859-1");
     private final Context ctx;
-    volatile boolean ok;          // we have heard from the radio at least once
+    private final SharedPreferences sp;
+    private final AudioManager am;
+    volatile boolean ok = true;   // native control is always available on an MTC unit
     volatile boolean on;
+    volatile boolean ownFm;       // we entered the fm source ourselves
+    volatile boolean stereo;
+    volatile boolean seeking;
     volatile double freq;         // MHz
     volatile int channel;
     volatile long ts;
     volatile boolean bgStart = true;
     volatile int seekNext = 300, seekPrev = 299;
     volatile String pkg = "com.microntek.radio";
-    volatile String ps = "", rt = "";      // RDS station name and radio text, when the firmware shares them
+    volatile String ps = "", rt = "";      // RDS station name and radio text
+    private volatile long avCheckedAt;
     private final ArrayDeque<String> log = new ArrayDeque<>();
 
-    MtcRadio(Context c) { ctx = c; }
+    MtcRadio(Context c) {
+        ctx = c;
+        sp = c.getSharedPreferences("radio", Context.MODE_PRIVATE);
+        am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        freq = sp.getFloat("freq", 99.5f);
+        freq = Math.round(freq * 10) / 10.0;
+    }
 
     void register() {
         IntentFilter f = new IntentFilter();
         f.addAction("com.microntek.radio.report");
         f.addAction("com.microntek.canbusdisplay");
-        f.addAction("com.microntek.radio.rds");          // used by some MTC firmwares / radio mods
         ctx.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) { onReport(i); }
         }, f);
     }
 
+    /* ---------------- control ---------------- */
+
+    private void param(String kv) { App.get().car.setParam(kv); }
+    private static int hz(double mhz) { return (int) Math.round(mhz * 10) * 100000; }
+
+    private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
+        @Override public void onAudioFocusChange(int change) {
+            // another player took the speakers for good: step aside like the stock radio does
+            if (change == AudioManager.AUDIOFOCUS_LOSS && ownFm) App.get().main.post(new Runnable() { @Override public void run() { powerOff(); } });
+        }
+    };
+
+    synchronized void powerOn() {
+        App.get().bt.releaseAudio();
+        try { am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); } catch (Exception ignored) { }
+        param("av_focus_gain=fm");
+        param("av_channel_enter=fm");
+        param("ctl_radio_rds=1");
+        param("ctl_radio_st=1");
+        param("ctl_radio_frequency=" + hz(freq));
+        ownFm = true; on = true; ts = System.currentTimeMillis();
+        // if the stock radio service was alive it reacts to losing focus by leaving fm — re-assert once it has
+        App.get().main.postDelayed(new Runnable() {
+            @Override public void run() { if (ownFm) { param("av_channel_enter=fm"); param("ctl_radio_frequency=" + hz(freq)); } }
+        }, 800);
+    }
+
+    synchronized void powerOff() {
+        try { am.abandonAudioFocus(focus); } catch (Exception ignored) { }
+        param("av_focus_loss=fm");
+        param("av_channel_exit=fm");
+        ownFm = false; on = false; seeking = false; ts = System.currentTimeMillis();
+    }
+
+    void tune(double mhz) {
+        if (mhz < 87.5 || mhz > 108) return;
+        mhz = Math.round(mhz * 10) / 10.0;
+        if (Math.abs(mhz - freq) > 0.05) { ps = ""; rt = ""; }
+        freq = mhz; save();
+        if (!on) powerOn(); else param("ctl_radio_frequency=" + hz(mhz));
+    }
+
+    void seek(boolean up) {
+        if (!on) powerOn();
+        seeking = true; ps = ""; rt = "";
+        param(up ? "ctl_radio_seek=up" : "ctl_radio_seek=down");
+    }
+
+    void step(boolean up) {
+        if (!on) return;
+        param(up ? "ctl_radio_tune=up" : "ctl_radio_tune=down");
+        // the tuner reports the new frequency; move the dial right away too
+        double f = Math.round((freq + (up ? 0.1 : -0.1)) * 10) / 10.0;
+        if (f > 108) f = 87.5; if (f < 87.5) f = 108;
+        freq = f; ps = ""; rt = "";
+    }
+
+    void command(String c) {
+        if (c == null) return;
+        if (c.startsWith("tune:")) { try { tune(Double.parseDouble(c.substring(5))); } catch (Exception ignored) { } return; }
+        switch (c) {
+            case "next": seek(true); break;
+            case "prev": seek(false); break;
+            case "up": step(true); break;
+            case "down": step(false); break;
+            case "on": case "start": powerOn(); break;
+            case "off": powerOff(); break;
+            case "toggle": if (on) powerOff(); else powerOn(); break;
+            case "open": Util.launch(ctx, pkg); break;   // the stock app, only when asked explicitly
+            default: break;
+        }
+    }
+
+    /** Radio-only keys (tuning knob, panel seek, preset buttons). Returns true if the key was used. */
+    boolean onKey(int code, String[] presets) {
+        if (!on) return false;
+        switch (code) {
+            case 311: step(false); return true;    // tuning knob ←
+            case 312: step(true); return true;     // tuning knob →
+            case 276: seek(false); return true;
+            case 278: seek(true); return true;
+            default:
+                if (code >= 283 && code <= 288 && presets != null) {
+                    int i = code - 283;
+                    if (i < presets.length && presets[i] != null && !presets[i].isEmpty()) {
+                        try { tune(Double.parseDouble(presets[i])); return true; } catch (Exception ignored) { }
+                    }
+                }
+                return false;
+        }
+    }
+
+    private void save() { sp.edit().putFloat("freq", (float) freq).apply(); }
+
+    /* ---------------- reports ---------------- */
+
+    /** Car-service callback, type "Radio". */
+    void onCarRadio(Bundle b) {
+        if (b == null) return;
+        String t = b.getString("type");
+        if (t == null) return;
+        ts = System.currentTimeMillis();
+        switch (t) {
+            case "freq": {
+                double f = decode(b.getInt("value", 0));
+                if (f > 0) {
+                    if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; }
+                    freq = f;
+                    if (!seeking) save();
+                }
+                break;
+            }
+            case "psn": { String s = text(b); if (s != null) ps = s; break; }
+            case "rt": { String s = text(b); if (s != null) rt = s; break; }
+            case "stereo": stereo = b.getInt("value", 0) == 1; break;
+            case "seek_start": case "seek_start_auto": seeking = true; break;
+            case "seek_found": case "seek_end": case "seek_end_auto": case "seek_found_auto": seeking = false; save(); break;
+            default: takeRds(b); break;
+        }
+    }
+
+    private static String text(Bundle b) {
+        try {
+            Object v = b.get("value");
+            String s = v instanceof byte[] ? new String((byte[]) v, LATIN1) : v instanceof String ? (String) v : null;
+            if (s == null) return null;
+            s = s.replace('\0', ' ').trim();
+            return s.isEmpty() ? null : s;
+        } catch (Exception e) { return null; }
+    }
+
     private void onReport(Intent i) {
         remember(i);
-        takeRds(i.getExtras());
         String type = i.getStringExtra("type");
         if ("com.microntek.radio.report".equals(i.getAction())) {
+            // the stock radio app is running the tuner
             if ("power".equals(type)) {
-                on = "on".equalsIgnoreCase(String.valueOf(i.getStringExtra("state")));
-                ok = true;
+                on = "on".equalsIgnoreCase(String.valueOf(i.getStringExtra("state"))) || i.getBooleanExtra("state", false);
+                if (!on) ownFm = false;
             } else if ("content".equals(type)) {
-                int raw = i.getIntExtra("freq", 0);
-                double f = decode(raw);
-                if (f > 0) { if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; } freq = f; ok = true; on = true; }
+                double f = decode(i.getIntExtra("freq", 0));
+                if (f > 0) { if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; } freq = f; on = true; }
                 channel = i.getIntExtra("channel", channel);
             }
+            takeRds(i.getExtras());
         } else if ("radio".equals(type)) {               // canbus mirror
-            int fre = i.getIntExtra("fre", 0);
-            double f = decode(fre);
-            if (f > 0) { freq = f; ok = true; on = true; }
-            channel = i.getByteExtra("index", (byte) channel);
-        } else if ("radio-on".equals(type)) {
-            on = true; ok = true;
+            double f = decode(i.getIntExtra("fre", 0));
+            if (f > 0) freq = f;
         }
         ts = System.currentTimeMillis();
     }
@@ -89,7 +233,7 @@ public class MtcRadio {
         return Math.round(mhz * 10) / 10.0;
     }
 
-    /** Pick RDS strings out of any bundle: keys like ps / psn / psname / rds_ps and rt / radiotext / rds_rt. */
+    /** Pick RDS strings out of any bundle (other firmwares): ps / psname … and rt / radiotext …. */
     void takeRds(Bundle b) {
         if (b == null) return;
         for (String k : b.keySet()) {
@@ -97,11 +241,23 @@ public class MtcRadio {
             if (!(v instanceof String)) continue;
             String key = k.toLowerCase(Locale.US), s = ((String) v).trim();
             if (s.isEmpty() || key.equals("type") || key.equals("state") || key.equals("class")) continue;
-            if (key.equals("ps") || key.contains("psn") || key.contains("psname") || key.contains("ps_name") || key.endsWith("_ps") || key.equals("rdsname") || key.equals("station"))
+            if (key.equals("ps") || key.contains("psn") || key.contains("psname") || key.contains("ps_name") || key.endsWith("_ps") || key.equals("rdsname"))
                 ps = s;
-            else if (key.equals("rt") || key.contains("radiotext") || key.contains("radio_text") || key.endsWith("_rt") || key.equals("rdstext") || key.equals("text"))
+            else if (key.equals("rt") || key.contains("radiotext") || key.contains("radio_text") || key.endsWith("_rt") || key.equals("rdstext"))
                 rt = s;
         }
+    }
+
+    /** Another source took the speakers (music app, BT, navigation app's own source…)? */
+    private void checkSource() {
+        long now = System.currentTimeMillis();
+        if (now - avCheckedAt < 1500) return;
+        avCheckedAt = now;
+        String av = App.get().car.avChannel();
+        if (av.isEmpty()) return;
+        boolean fm = av.contains("fm");
+        if (on && !fm && now - ts > 2500) { on = false; ownFm = false; }
+        else if (!on && fm) on = true;
     }
 
     private synchronized void remember(Intent i) {
@@ -120,40 +276,18 @@ public class MtcRadio {
     }
 
     String stateJson() {
+        checkSource();
         try {
             JSONObject o = new JSONObject();
-            o.put("ok", ok).put("on", on).put("band", "FM").put("ch", channel).put("ts", ts).put("ps", ps).put("rt", rt);
+            o.put("ok", ok).put("on", on).put("band", "FM").put("ch", channel).put("ts", ts).put("ps", ps).put("rt", rt)
+             .put("st", stereo).put("seeking", seeking).put("native", true);
             if (freq > 0) o.put("freq", freq);
             return o.toString();
         } catch (Exception e) { return "{}"; }
     }
 
-    void command(String c) {
-        if ("next".equals(c)) irkey(seekNext);
-        else if ("prev".equals(c)) irkey(seekPrev);
-        else if ("toggle".equals(c)) ctx.sendBroadcast(new Intent("hct.radio.power.switch"));
-        else if ("open".equals(c)) Util.launch(ctx, pkg);
-        else if ("start".equals(c)) start();
-    }
-
-    /** Power the stock radio on. Its activity must run once; then we hop back home if asked. */
-    private void start() {
-        if (Util.launch(ctx, pkg) && bgStart) {
-            App.get().main.postDelayed(new Runnable() {
-                @Override public void run() { Util.home(ctx, null); }
-            }, 1800);
-        }
-    }
-
     volatile long sentAt; volatile int sentCode = -1;
 
-    void irkey(int code) {
-        sentCode = code; sentAt = System.currentTimeMillis();
-        Intent i = new Intent("com.microntek.irkeyDown");
-        i.putExtra("keyCode", code);
-        ctx.sendBroadcast(i);
-    }
-
-    /** Radio is the active audio source (used to leave wheel keys to the radio app). */
-    boolean active() { return ok && on; }
+    /** Radio is the active audio source. */
+    boolean active() { return on; }
 }

@@ -83,16 +83,37 @@ public class MediaHub {
     }
     String lastPlayingPkg() { return lastPlayingPkg; }
 
+    /* ---- players without a media session (older apps such as Winamp): read their ongoing notification ---- */
+    private volatile String lgPkg, lgTitle, lgText; private volatile long lgAt;
+    synchronized void setLegacy(String pkg, String title, String text, Bitmap icon) {
+        lgPkg = pkg; lgTitle = title; lgText = text; lgAt = System.currentTimeMillis();
+        String key = "lg|" + pkg + "|" + title;
+        if (icon != null && !key.equals(artKey)) { artKey = key; artPng = Util.png(icon, 400); artVer++; }
+    }
+    synchronized void clearLegacy(String pkg) { if (pkg != null && pkg.equals(lgPkg)) lgPkg = null; }
+    private boolean legacyJson(JSONObject o) throws Exception {
+        if (lgPkg == null) return false;
+        o.put("pkg", lgPkg).put("app", label(lgPkg)).put("playing", true).put("legacy", true)
+         .put("title", nz(lgTitle)).put("artist", nz(lgText)).put("album", "").put("dur", 0).put("pos", 0);
+        if (artPng != null && artKey != null && artKey.startsWith("lg|" + lgPkg)) o.put("artV", artVer);
+        lastPlayingPkg = lgPkg;
+        return true;
+    }
+
     String stateJson() {
         try {
             JSONObject o = new JSONObject();
             boolean access = Util.notificationAccess(ctx);
             o.put("ok", access);
             MediaController c = access ? controller() : null;
+            boolean sessPlaying = c != null && c.getPlaybackState() != null && c.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
+            if (!sessPlaying && legacyJson(o)) { App.get().bt.releaseAudio(); return o.toString(); }
             if (c == null) return o.toString();
             PlaybackState s = c.getPlaybackState();
             MediaMetadata m = c.getMetadata();
             boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
+            // another player started: hand the speakers back from Bluetooth audio
+            if (playing && !c.getPackageName().startsWith("com.microntek")) App.get().bt.releaseAudio();
             if (playing) lastPlayingPkg = c.getPackageName();
             o.put("pkg", c.getPackageName()).put("app", label(c.getPackageName())).put("playing", playing);
             if (m != null) {

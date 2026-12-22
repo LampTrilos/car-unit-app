@@ -90,9 +90,8 @@
       return '<div class="li"><div class="nm">Preset ' + (i + 1) + '</div><input class="txt sm" data-txt="radio.presets.' + i + '.f" value="' + NC.esc(p.f) + '" placeholder="99.5"><input class="txt" style="width:20rem" data-txt="radio.presets.' + i + '.n" value="' + NC.esc(p.n) + '" placeholder="Station name"></div>';
     }).join('');
     return sec('PRESETS (FM)', ps, 'Hold a preset on the Radio panel to save the current station. Tapping a preset seeks until that frequency is reached.') +
-      sec('HEAD UNIT', row('Radio app', 'Microntek stock radio', appPick('radio.pkg')) + row('Start radio in background', 'Briefly opens Radio to power it on, then returns home', tog('radio.bgStart')) +
-        row('Seek ▶ key code', 'PX5: 300 · older firmware: 46', num('radio.seekNext', 1, 1, 999) + btn('TEST', 'seekNext')) + row('Seek ◀ key code', 'PX5: 299 · older firmware: 45', num('radio.seekPrev', 1, 1, 999) + btn('TEST', 'seekPrev')),
-        'The tuning knob is handled by the unit itself and keeps working while the radio plays; the panel follows it live.') +
+      sec('TUNER', row('Seek', 'Find the next / previous station', btn('◀ SEEK', 'seekPrev') + btn('SEEK ▶', 'seekNext')) + row('Stock Radio app', 'Not needed any more — open it only if you want its own screen', btn('OPEN', 'radioOpen')),
+        'The launcher runs the FM tuner itself. While the radio plays: the tuning knob steps the frequency, the wheel ◀ ▶ keys seek, and play/pause switches the radio off.') +
       sec('RDS & DIAGNOSTICS', row('Radio diagnostics', 'Shows what the radio and the car service report — RDS appears automatically when the firmware shares it', btn('SHOW', 'radioDiag')));
   };
   R.keys = function () {
@@ -101,7 +100,6 @@
       return '<div class="li"><span class="keycap">' + code + '</span><div class="nm"></div><select class="txt" style="width:22rem" data-keymap="' + code + '">' + acts.map(function (a) { return '<option value="' + a[0] + '"' + (M[code] === a[0] ? ' selected' : '') + '>' + a[1] + '</option>'; }).join('') + '</select><button class="ib sm del" data-keydel="' + code + '">' + NC.svg('trash') + '</button></div>';
     }).join('');
     return sec('STEERING-WHEEL KEYS', row('Handle wheel keys', 'Routes your learned wheel buttons to Spotify & other players, even when the launcher is in the background', tog('keys.on')) +
-      row('Leave keys to the radio', 'When FM is the active source, the radio handles next/prev itself', tog('keys.skipWhenRadio')),
       'Your Wheelkey Study learning stays as it is. Use LEARN, press a wheel button, then pick what it does.') +
       sec('MAPPINGS', rows + '<div style="text-align:right;margin-top:1rem"><span class="keycap" id="learnCap">—</span> ' + btn('LEARN A KEY', 'learn') + '</div>');
   };
@@ -158,9 +156,9 @@
     if (/^(halves|dial\.pages|shortcuts)/.test(path)) NC.emit('rebuild');
     if (/^(colors|glow|scanlines|perf|night|wall)/.test(path)) { NC.applyLook(); NC.wall.sync(); }
     if (path === 'fullscreen') NC.call('setFullscreen', S().fullscreen ? '1' : '0');
-    if (path === 'keys' || /^keys|^radio\.seek/.test(path)) pushKeys();
+    if (path === 'keys' || /^keys|^radio\.seek|^radio\.presets/.test(path)) pushKeys();
   }
-  function pushKeys() { NC.call('setKeys', JSON.stringify({ on: S().keys.on, map: S().keys.map, skipWhenRadio: S().keys.skipWhenRadio, seekNext: S().radio.seekNext, seekPrev: S().radio.seekPrev, radioPkg: S().radio.pkg, musicPkg: S().music.pkg })); }
+  function pushKeys() { NC.call('setKeys', JSON.stringify({ on: S().keys.on, map: S().keys.map, skipWhenRadio: S().keys.skipWhenRadio, seekNext: S().radio.seekNext, seekPrev: S().radio.seekPrev, radioPkg: S().radio.pkg, musicPkg: S().music.pkg, presets: S().radio.presets.map(function (p) { return p.f || ''; }) })); }
   NC.pushKeys = pushKeys;
 
   /* ---- colour picker ---- */
@@ -255,6 +253,7 @@
     if (a === 'permLoc') NC.call('perm', 'loc');
     if (a === 'permBt') NC.call('perm', 'bt');
     if (a === 'home') NC.call('chooseHome');
+    if (a === 'radioOpen') NC.call('radioCmd', 'open');
     if (a === 'seekNext') NC.call('radioCmd', 'next');
     if (a === 'seekPrev') NC.call('radioCmd', 'prev');
     if (a === 'obdConnect') NC.obd.connect();
@@ -271,6 +270,7 @@
   NC.on('native:key', function (k) { if (learnCb && k && k.code != null) { var cb = learnCb; learnCb = null; NC.call('keyLearn', '0'); cb(String(k.code)); } });
 
   NC.settings = {
+    pushKeys: pushKeys,
     open: function (secId) { if (secId) cur = secId; NC.overlay.open('ovSettings'); render(); }
   };
   document.addEventListener('DOMContentLoaded', function () { wire(); pushKeys(); });

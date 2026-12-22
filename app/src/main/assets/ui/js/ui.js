@@ -50,10 +50,15 @@
   /* generic drag tracker: axis 'x' | 'y'; calls move(d) and end(d, v) */
   function drag(el, axis, h) {
     var s = null, lock = null, last, lastT, vel = 0;
-    function down(e) { if (e.button > 0) return; s = pt(e); last = s; lastT = Date.now(); lock = null; vel = 0; }
+    var sc = null;
+    function down(e) { if (e.button > 0) return; s = pt(e); last = s; lastT = Date.now(); lock = null; vel = 0; sc = e.target.closest ? e.target.closest('.scrolly') : null; if (sc && !el.contains(sc)) sc = null; }
     function move(e) {
       if (!s) return; var p = pt(e), dx = p.x - s.x, dy = p.y - s.y;
-      if (!lock && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (!lock && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+        lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        // inside a list that can still scroll this way: leave the gesture to the list
+        if (lock === 'y' && sc && ((dy < 0 && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1) || (dy > 0 && sc.scrollTop > 0))) lock = 'list';
+      }
       if (lock === axis) {
         if (e.cancelable) e.preventDefault(); e.stopPropagation();
         var now = Date.now(), d = axis === 'x' ? p.x - last.x : p.y - last.y; vel = d / Math.max(1, now - lastT); last = p; lastT = now;
@@ -83,7 +88,6 @@
       $$('.pn', el).forEach(function (p) { p.style.height = r.h + 'px'; });
     });
     var d = $('#dial'); d.style.left = (g.cx - g.Rd) + 'px'; d.style.top = (g.cy - g.Rd) + 'px'; d.style.width = d.style.height = (g.Rd * 2) + 'px';
-    $$('.dp', d).forEach(function (p) { p.style.width = (g.Rd * 2) + 'px'; });
     buildRing();
     halves.L && halves.L.go(halves.L.i, true); halves.R && halves.R.go(halves.R.i, true); dial.go && dial.go(dial.i, true);
   }
@@ -133,8 +137,8 @@
   }
   dial.go = function (i, instant, fromAuto) {
     var n = dial.pages.length; if (!n) return; dial.i = (i % n + n) % n;
-    var w = NC.geo.Rd * 2, tr = $('#dTrack'); tr.classList.toggle('drag', !!instant);
-    tr.style.transform = tr.style.webkitTransform = 'translateX(' + (-dial.i * w) + 'px)';
+    var tr = $('#dTrack'); tr.classList.toggle('drag', !!instant);
+    $$('.dp', tr).forEach(function (p, k) { p.classList.toggle('on', k === dial.i); p.style.opacity = ''; });
     $$('#dDots i').forEach(function (d, k) { d.classList.toggle('on', k === dial.i); });
     NC.dialCur = dial.pages[dial.i]; NC.emit('dialpage', NC.dialCur);
     if (!fromAuto) { S().dial.idx = dial.i; NC.save(); }
@@ -144,7 +148,7 @@
   function dialGestures() {
     var d = $('#dial');
     drag(d, 'x', {
-      move: function (dx) { var w = NC.geo.Rd * 2, tr = $('#dTrack'); tr.classList.add('drag'); tr.style.transform = tr.style.webkitTransform = 'translateX(' + (-dial.i * w + dx) + 'px)'; },
+      move: function (dx) { var w = NC.geo.Rd * 2, tr = $('#dTrack'), cur = $$('.dp', tr)[dial.i]; tr.classList.add('drag'); if (cur) cur.style.opacity = Math.max(0.25, 1 - Math.abs(dx) / w * 1.6); },
       end: function (dx, v) { $('#dTrack').classList.remove('drag'); dial.manualAt = Date.now(); if (dx < -50 || v < -0.5) dial.go(dial.i + 1); else if (dx > 50 || v > 0.5) dial.go(dial.i - 1); else dial.go(dial.i); },
       cancel: function () {}
     });
@@ -164,29 +168,30 @@
     var k = dial.pages.indexOf(want); if (k >= 0 && k !== dial.i) dial.go(k, false, true);
   }
 
-  /* ================= Apps / Settings: a split cradle under the dial ================= */
+  /* ================= Apps / Music / Settings: a three-part cradle under the dial ================= */
   function buildRing() {
-    /* two blocks under the dial: top edge follows the ring, straight sides, flat bottom; split in the middle */
-    var g = NC.geo, rI = g.bIn, wT = g.bW, wB = g.bW + g.bFl, yB = g.bOut, gap = Math.max(2, g.H * 0.005), rc = g.H * 0.014;
-    var R = Math.ceil(Math.max(yB, wB)) + 2, S = R * 2, c = R;
+    /* three blocks under the dial (Apps | Music | Settings): top edge follows the ring, straight sides, flat bottom */
+    var g = NC.geo, rI = g.bIn, sw = g.bSeg, gap = g.bGap, wc = sw / 2, wo = g.bW, yB = g.bOut, rc = g.H * 0.014, fl = g.bFl;
+    var R = Math.ceil(Math.max(yB, wo + fl)) + 2, S = R * 2, c = R;
     function yc(x) { return Math.sqrt(Math.max(0, rI * rI - x * x)); }          // circle's lower edge at horizontal offset x
     function pt(x, y) { return (c + x).toFixed(1) + ' ' + (c + y).toFixed(1); }
-    function shape(sg) {   // sg = -1 left (Apps), +1 right (Settings)
-      var xi = gap * sg, xo = wT * sg, xb = wB * sg, k = sg < 0 ? 1 : 0;
-      return 'M' + pt(xi, yc(gap)) + ' A' + rI + ' ' + rI + ' 0 0 ' + k + ' ' + pt(xo, yc(wT)) +
-        ' L' + pt(xb - rc * 0.2 * sg, yB - rc) + ' Q' + pt(xb, yB) + ' ' + pt(xb - rc * sg, yB) + ' L' + pt(xi, yB) + ' Z';
+    function seg(x0, x1, outer) {   // x0 < x1; outer = -1/+1 flares and rounds that side's bottom corner
+      var b0 = outer < 0 ? x0 - fl : x0, b1 = outer > 0 ? x1 + fl : x1, d = 'M' + pt(x0, yc(x0)) + ' A' + rI + ' ' + rI + ' 0 0 0 ' + pt(x1, yc(x1));
+      d += outer > 0 ? ' L' + pt(b1, yB - rc) + ' Q' + pt(b1, yB) + ' ' + pt(b1 - rc, yB) : ' L' + pt(b1, yB);
+      d += outer < 0 ? ' L' + pt(b0 + rc, yB) + ' Q' + pt(b0, yB) + ' ' + pt(b0, yB - rc) : ' L' + pt(b0, yB);
+      return d + ' Z';
     }
-    /* narrow buttons: icon stacked over a small label, placed a little outboard where the block is tallest */
-    var isz = Math.round(g.H * 0.026), avail = (wT - gap) * 0.88;
-    var fs = Math.max(8, Math.min(Math.round(g.H * 0.02), Math.floor(avail / (8 * 0.9)))), yT = yB - g.H * 0.01 - fs / 2, yI = yT - fs / 2 - g.H * 0.004 - isz / 2;
-    function label(sg, ic, txt) {
-      var xm = (gap + (wT - gap) * 0.56) * sg;
-      return '<svg x="' + (c + xm - isz / 2).toFixed(1) + '" y="' + (c + yI - isz / 2).toFixed(1) + '" width="' + isz + '" height="' + isz + '" viewBox="0 0 24 24" class="rb-ic"><path d="' + NC.ICONS[ic] + '"/></svg>' +
-        '<text class="rb-tx" font-size="' + fs + '" x="' + (c + xm).toFixed(1) + '" y="' + (c + yT).toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + txt + '</text>';
-    }
+    var isz = Math.round(g.H * 0.026), fs = Math.max(8, Math.min(Math.round(g.H * 0.02), Math.floor(sw * 0.88 / (8 * 0.9))));
+    function icon(ic, x, y) { return '<svg x="' + (c + x - isz / 2).toFixed(1) + '" y="' + (c + y - isz / 2).toFixed(1) + '" width="' + isz + '" height="' + isz + '" viewBox="0 0 24 24" class="rb-ic"><path d="' + NC.ICONS[ic] + '"/></svg>'; }
+    function text(t, x, y, anchor) { return '<text class="rb-tx" font-size="' + fs + '" x="' + (c + x).toFixed(1) + '" y="' + (c + y).toFixed(1) + '" text-anchor="' + (anchor || 'middle') + '" dominant-baseline="central">' + t + '</text>'; }
+    function stacked(ic, t, xm) { var yT = yB - g.H * 0.01 - fs / 2, yI = yT - fs / 2 - g.H * 0.004 - isz / 2; return icon(ic, xm, yI) + text(t, xm, yT); }
+    var x1 = wc + gap, xm = x1 + sw * 0.56;
+    // centre: icon + label side by side (the block is shallow there)
+    var tw = 5 * fs * 0.9, cyM = (rI + yB) / 2 + g.H * 0.004, x0 = -(isz + fs * 0.4 + tw) / 2;
     var h = '<svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '">' +
-      '<g class="rb" id="btnApps"><path class="rb-bg" d="' + shape(-1) + '"/>' + label(-1, 'grid', 'APPS') + '</g>' +
-      '<g class="rb" id="btnSettings"><path class="rb-bg" d="' + shape(1) + '"/>' + label(1, 'settings', 'SETTINGS') + '</g></svg>';
+      '<g class="rb" id="btnApps"><path class="rb-bg" d="' + seg(-wo, -x1, -1) + '"/>' + stacked('grid', 'APPS', -xm) + '</g>' +
+      '<g class="rb rb-m" id="btnMusic"><path class="rb-bg" d="' + seg(-wc, wc, 0) + '"/>' + icon('music', x0 + isz / 2, cyM) + text('MUSIC', x0 + isz + fs * 0.4, cyM, 'start') + '</g>' +
+      '<g class="rb" id="btnSettings"><path class="rb-bg" d="' + seg(x1, wo, 1) + '"/>' + stacked('settings', 'SETTINGS', xm) + '</g></svg>';
     var el = $('#ring'); el.innerHTML = h;
     el.style.left = (g.cx - R) + 'px'; el.style.top = (g.cy - R) + 'px'; el.style.width = el.style.height = S + 'px';
   }
@@ -195,13 +200,13 @@
       var b = e.target.closest ? e.target.closest('.rb') : null;
       if (!b) { var p = e.target; while (p && p !== this && !(p.classList && p.classList.contains('rb'))) p = p.parentNode; b = p !== this ? p : null; }
       if (!b) return;
-      if (b.id === 'btnApps') NC.overlay.open('ovApps'); else NC.settings.open();
+      if (b.id === 'btnApps') NC.overlay.open('ovApps'); else if (b.id === 'btnMusic') NC.music.open(); else NC.settings.open();
     });
   }
   /* radio shortcut (wheel-key action): show the radio panel and power it on */
   NC.radioFocus = function () {
     if (!NC.focusPanel('radio', 'L')) NC.toast('radio', 'Radio panel hidden', 'Add it to a half in Settings → Halves', 'a');
-    if (!(NC.st.radio.ok && NC.st.radio.on)) NC.radio.power();
+    if (!(NC.st.radio && NC.st.radio.on)) NC.radio.cmd('on');
   };
 
   /* ================= music / media ================= */
@@ -212,36 +217,20 @@
       var pkg = online ? M.pkg : M.offline;
       if (!NC.hasApp(pkg) && NC.apps.length) { NC.toast('music', 'App not installed', NC.esc(pkg) + ' — pick another in Settings → Music', 'a'); NC.settings.open('music'); return; }
       if (!online) NC.toast('music', 'No internet', 'Opening ' + NC.appLabel(pkg), 'a', { ms: 2500 });
+      NC.call('btCmd', 'release');   // speakers back from Bluetooth audio
       NC.call('launch', pkg);
     }
   };
 
   /* ================= radio (Microntek) ================= */
+  /* native radio: the launcher drives the tuner itself (no stock Radio app) */
   NC.radio = {
     tuning: false,
-    seek: function (dir) { NC.call('radioCmd', dir === 'next' ? 'next' : 'prev'); },
-    power: function () { NC.call('radioCmd', NC.st.radio.ok && NC.st.radio.on ? 'toggle' : 'start'); },
-    /* best-effort direct tune: seek toward the target until the reported frequency matches */
-    tune: function (f) {
-      var r = NC.st.radio, R = NC.radio;
-      if (R.tuning) { R.tuning = false; return; }
-      if (!(r.ok && r.on)) { NC.call('radioCmd', 'start'); NC.toast('radio', 'Starting radio…', 'Tap the preset again once it plays', 'p', { ms: 2500 }); return; }
-      if (r.freq && Math.abs(r.freq - f) < 0.05) return;
-      R.tuning = true; var steps = 0, dir = !r.freq || f > r.freq ? 'next' : 'prev', lastF = r.freq, wrapped = false;
-      NC.toast('radio', 'Tuning to ' + f.toFixed(1), 'Seeking… tap the preset again to stop', 'a', { ms: 2500 });
-      (function step() {
-        if (!R.tuning) return;
-        var cur = NC.st.radio.freq;
-        if (cur && Math.abs(cur - f) < 0.05) { R.tuning = false; return; }
-        if (cur && lastF && ((dir === 'next' && cur < lastF - 1) || (dir === 'prev' && cur > lastF + 1))) wrapped = true; // band wrapped
-        if (cur && !wrapped && ((dir === 'next' && cur > f + 0.05) || (dir === 'prev' && cur < f - 0.05))) {
-          R.tuning = false; NC.toast('radio', 'Station not found by seek', f.toFixed(1) + ' MHz may be too weak here — opening Radio', 'a'); NC.call('launch', S().radio.pkg); return;
-        }
-        if (++steps > 30) { R.tuning = false; NC.call('launch', S().radio.pkg); return; }
-        lastF = cur; NC.call('radioCmd', dir);
-        setTimeout(step, 1700);
-      })();
-    }
+    cmd: function (c) { NC.call('radioCmd', c); setTimeout(pollFast, 120); },
+    seek: function (dir) { NC.radio.cmd(dir === 'next' ? 'next' : 'prev'); },
+    step: function (up) { NC.radio.cmd(up ? 'up' : 'down'); },
+    power: function () { NC.radio.cmd('toggle'); },
+    tune: function (f) { if (f >= 87.5 && f <= 108) NC.radio.cmd('tune:' + f.toFixed(1)); }
   };
 
   /* ================= phone (Microntek BT module) ================= */
@@ -508,6 +497,7 @@
     NC.on('resize', layout);
     NC.on('rebuild', function () { buildDial(); rebuildHalves(); });
     NC.intro.init();
+    NC.settings.pushKeys();   // key map + preset frequencies for the native radio keys
     pollFast(); pollMedia(); pollSlow(); night(); weather(true);
     setInterval(pollFast, 300);
     setInterval(pollMedia, 1000);
@@ -516,6 +506,10 @@
     setInterval(function () { night(); weather(false); }, 60e3);
     NC.frame(function () { tick(false); });
     if (S().obd.auto && S().obd.addr) setTimeout(NC.obd.connect, 1500);
+    setTimeout(function () {
+      var p = NC.callJ('perms') || {};
+      if (p.notif === false) NC.toast('music', 'Notification access is off', 'Needed to show what\'s playing and Google Maps directions', 'a', { ms: 12000, btn: 'ALLOW', onTap: function () { NC.call('perm', 'notif'); } });
+    }, 9000);
     var wk = NC.call('wake') || 'cold';
     maybeIntro(wk);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { NC.frameLayer.redraw(); });
