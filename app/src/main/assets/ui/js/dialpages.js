@@ -23,7 +23,7 @@
       NC.gauge.set({ spd: spd, rpm: live ? o.rpm : 0, limit: lim, limitOn: S.limitOn, obd: live });
       q(el, '.spd').textContent = Math.round(NC.gauge.shown.spd);
       var g = st.gps || {};
-      q(el, '.spd-sub').textContent = (live ? Math.round(o.rpm) + ' RPM' : 'GPS') + '  ·  ' + (g.fix ? NC.compass(g.brg) : '—');
+      q(el, '.spd-sub').textContent = (live ? Math.round(o.rpm) + ' RPM' : g.fix ? 'GPS' : g.ok ? 'NO GPS FIX' : 'GPS OFF') + '  ·  ' + (g.fix ? NC.compass(g.brg) : '—');
       var limB = q(el, '.limit'); limB.textContent = S.limitOn ? lim : 'OFF'; limB.classList.toggle('off', !S.limitOn);
       var over = S.limitOn && spd > lim + S.alerts.overspeed.tol;
       el.classList.toggle('over', over && spd <= lim + 10); el.classList.toggle('over2', over && spd > lim + 10);

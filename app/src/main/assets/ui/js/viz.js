@@ -154,7 +154,8 @@
     var p = el.parentNode;
     while (p && p !== document.body) {
       if (p.classList && p.classList.contains('dp') && !p.classList.contains('on')) return false;
-      if (p.classList && (p.classList.contains('half') || p.id === 'dial')) { box = p.getBoundingClientRect(); break; }
+      if (p.id === 'dial') return el.offsetWidth > 0;   // the current dial page is always fully in view
+      if (p.classList && p.classList.contains('half')) { box = p.getBoundingClientRect(); break; }
       p = p.parentNode;
     }
     var ix = Math.min(r.right, box.right) - Math.max(r.left, box.left), iy = Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top);

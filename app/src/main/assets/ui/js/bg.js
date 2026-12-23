@@ -14,7 +14,7 @@
     if (f.w !== W || f.h !== H) { W = f.w; H = f.h; dirty = true; }
     var moving = (NC.S.motionGrid && NC.bg.speed > 1 && NC.S.perf !== 'lite') || (NC.wall && NC.wall.animated());
     twT += dt;
-    if (!moving && !dirty && Math.floor(twT * 4) === Math.floor((twT - dt) * 4)) return; // stars twinkle at ~4 fps when parked
+    if (!moving && !dirty) return;   // a still background is drawn once: repainting the full-screen canvas made old GPUs flicker
     if (moving) z = (z + dt * NC.bg.speed / 36) % 1;
     dirty = false;
     var C = NC.col, k = NC.glowK();
@@ -38,7 +38,7 @@
 
     // stars
     for (var i = 0; i < stars.length; i++) {
-      var s = stars[i], a = 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(twT * 1.3 + s[3]));
+      var s = stars[i], a = 0.15 + 0.35 * (0.5 + 0.5 * Math.sin(s[3]));
       ctx.fillStyle = 'rgba(255,255,255,' + (a * 0.6) + ')'; ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]);
     }
 

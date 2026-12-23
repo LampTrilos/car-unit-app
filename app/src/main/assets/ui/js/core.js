@@ -224,9 +224,15 @@
   fit();
 
   /* ---------- canvas helper (DPR aware) ---------- */
+  NC.zoomDial = 'zoom' in document.documentElement.style;
   NC.fitCanvas = function (cv) {
-    var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), rw, rh;
+    if (cv._inDial === undefined) cv._inDial = !!(cv.closest && cv.closest('#dial'));
+    if (cv._inDial && NC.zoomDial) {
+      // inside the zoomed dial: browsers disagree on what getBoundingClientRect returns there, layout size × zoom doesn't
+      rw = cv.offsetWidth * NC.geo.dialF; rh = cv.offsetHeight * NC.geo.dialF;
+    } else { var r = cv.getBoundingClientRect(); rw = r.width; rh = r.height; }
+    var w = Math.max(1, Math.round(rw * dpr)), h = Math.max(1, Math.round(rh * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     return { w: w, h: h, dpr: dpr };
   };

@@ -651,3 +651,22 @@ body.has-wall .ib:not(.big){background:rgba(0,0,0,.3)}
 .presets button b{font-size:2.2rem;line-height:1.1}
 .presets button small{font-size:1.45rem;margin-top:.15rem}
 .presets button.empty b{font-size:1.8rem}
+
+/* call screen v3: 20% smaller, centred in the upper two thirds (the unit's own call bar covers the bottom), icons centred */
+#callOv{-webkit-box-align:center;align-items:center;padding-bottom:33.3vh;box-sizing:border-box}
+.cl-box{padding:2.4rem 4rem;border-radius:2.4rem;box-shadow:0 0 3.2rem rgba(var(--ok),.35)}
+.cl-st{font-size:1.3rem;letter-spacing:.32rem}
+.cl-who{font-size:4.2rem;margin-top:.8rem}
+.cl-num{font-size:2.1rem;margin-top:.5rem}
+.cl-tm{font-size:1.8rem;margin-top:.5rem;min-height:2.1rem}
+.cl-btns{margin-top:1.9rem}
+.cl-b{width:8.8rem;height:8.8rem;margin:0 1.9rem;display:-webkit-inline-box;display:inline-flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;padding:0}
+.cl-b svg{width:4rem;height:4rem;margin:0 auto}
+
+/* clock page: bigger date */
+.clk-d{font-size:3.4rem;letter-spacing:.2rem;color:rgba(var(--tx),.85);margin-top:1rem}
+
+/* radio strip: RDS only (no equalizer); the box is made 10% wider in ui.js */
+.ts-eq{display:none}
+.ts-in{padding-left:.3rem;padding-right:.3rem}
+.ts-radio{-webkit-box-pack:center;justify-content:center}

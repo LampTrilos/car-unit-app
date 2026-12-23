@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var A0 = Math.PI * 0.75, SWEEP = Math.PI * 1.5;   // 135° → 405°
-  var cv, ctx, stat, sctx, W = 0, H = 0, dpr = 1, dirty = true;
+  var cv, ctx, stat, sctx, W = 0, H = 0, dpr = 1, dirty = true, since = 0;
   var shown = { spd: 0, rpm: 0 }, target = { spd: 0, rpm: 0, limit: 90, limitOn: true, obd: false };
 
   function ang(frac) { return A0 + SWEEP * NC.clamp(frac, 0, 1); }
@@ -83,7 +83,10 @@
     var ns = NC.lerp(shown.spd, target.spd, ks), nr = NC.lerp(shown.rpm, target.rpm, kr);
     var changed = dirty || Math.abs(ns - shown.spd) > 0.02 || Math.abs(nr - shown.rpm) > 1;
     shown.spd = ns; shown.rpm = nr;
+    // repaint at least every 1.5 s even when nothing moves: the PX5's GPU sometimes loses an idle canvas and shows garbage
+    since += dt; if (since > 1.5) changed = true;
     if (!changed) return;
+    since = 0;
     if (dirty) buildStatic();
 
     var S = Math.min(W, H), cx = W / 2, cy = H / 2, R = S * 0.47, C = NC.col, g = NC.S.gauge, k = NC.glowK();

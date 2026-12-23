@@ -22,7 +22,7 @@ import java.util.Locale;
  *
  *  Audio source:  av_focus_gain=fm + av_channel_enter=fm   (off: av_focus_loss=fm + av_channel_exit=fm)
  *  Tuning:        ctl_radio_frequency=<Hz>   e.g. 99.5 MHz → 99500000
- *                 ctl_radio_seek=up|down     ctl_radio_tune=up|down (one 100 kHz step)
+ *                 ctl_radio_seek=up|down     ctl_radio_tune=up|down (one 50 kHz step)
  *  Options:       ctl_radio_rds=1  ctl_radio_st=1 (stereo)  ctl_radio_af  ctl_radio_loc  ctl_radio_ta
  *  Reports:       car-service callback type "Radio", bundle type = freq (value Hz) | psn / rt (value byte[])
  *                 | stereo | seek_start / seek_found / seek_end …
@@ -60,6 +60,7 @@ public class MtcRadio {
         am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         freq = sp.getFloat("freq", 99.5f);
         freq = Math.round(freq * 10) / 10.0;
+        if (sp.contains("fUnit") || sp.contains("fUnitOk")) sp.edit().remove("fUnit").remove("fUnitOk").apply();   // old unit guessing
     }
 
     void register() {
@@ -76,43 +77,58 @@ public class MtcRadio {
     private void param(String kv) { App.get().car.setParam(kv); }
     private static int hz(double mhz) { return (int) Math.round(mhz * 10) * 100000; }
 
-    /* Firmwares disagree on the unit of ctl_radio_frequency (RadioSB: Hz; others kHz, 10 kHz or 100 kHz). A value in
-       the wrong unit makes the tuner fall back to 87.5. So we try the units in turn, check the frequency the tuner
-       reports back, and remember the one that worked. */
-    private static final long[] UNIT = {1_000_000, 1_000, 100, 10};   // multiply MHz by this
-    private static final String[] UNIT_NAME = {"Hz", "kHz", "10kHz", "100kHz"};
-    private volatile double lastReport; private volatile long lastReportAt;
-    private int tryUnit = -1, tries;
+    /* ctl_radio_frequency takes Hz on this unit: the stock radio app reports freqmin=87500000 / freqstep=50000 and the
+       knob's reports are Hz too. (Trying other units only confused the tuner — the 718.95 / 1318.95 "frequencies".)
+       The stock radio service is alive and co-owns the tuner, so after a jump we check where the tuner reports it is
+       and, if it didn't land on the target, walk there with ctl_radio_tune (50 kHz per step) — the route the knob
+       proves works. */
+    private volatile double lastReport; private volatile long lastReportAt, lastBadAt;
+    private int fixSerial;
+    private volatile long seekAt;
 
-    private int unit() { return sp.getInt("fUnit", 0); }
-    private boolean unitOk() { return sp.getBoolean("fUnitOk", false); }
-
-    /** Jump straight to a frequency (through the car service and, as a second route, the audio HAL). */
+    /** Jump straight to a frequency. */
     private void setFreq(final double mhz) {
-        final int u = tryUnit >= 0 ? tryUnit : unit();
-        String kv = "ctl_radio_frequency=" + Math.round(Math.round(mhz * 10) * UNIT[u] / 10.0);
-        param(kv);
-        try { am.setParameters(kv); } catch (Exception ignored) { }
-        if (unitOk()) return;
+        param("ctl_radio_frequency=" + hz(mhz));
         final long sent = System.currentTimeMillis();
-        App.get().main.postDelayed(new Runnable() {
-            @Override public void run() { verify(mhz, u, sent); }
-        }, 1300);
+        final int serial = ++fixSerial;
+        holdUntil = Math.max(holdUntil, sent + 1500);
+        App.get().main.postDelayed(new Runnable() { @Override public void run() { check(mhz, sent, serial, 0); } }, 1200);
     }
 
-    private synchronized void verify(double target, int u, long sent) {
-        if (unitOk() || !on) return;
-        if (lastReportAt < sent) return;                 // the tuner said nothing: no evidence either way
-        if (Math.abs(lastReport - target) < 0.06) {     // it landed where we asked: this is the unit
-            sp.edit().putInt("fUnit", u).putBoolean("fUnitOk", true).apply();
-            tryUnit = -1; tries = 0;
-            App.get().car.note("radio unit = " + UNIT_NAME[u]);
+    /** Did the tuner land on the target? If not, step it there. */
+    private void check(final double target, final long sent, final int serial, final int round) {
+        if (serial != fixSerial || !on) return;
+        if (lastBadAt >= sent && lastReportAt < lastBadAt) {             // garbage back from the tuner: say it once more
+            App.get().car.note("radio: tuner reported junk after " + target + ", re-sending");
+            if (round < 1) { param("ctl_radio_frequency=" + hz(target)); final long s2 = System.currentTimeMillis();
+                App.get().main.postDelayed(new Runnable() { @Override public void run() { check(target, s2, serial, round + 1); } }, 900); }
             return;
         }
-        if (++tries >= UNIT.length) { tryUnit = -1; tries = 0; App.get().car.note("radio unit: no match"); return; }
-        tryUnit = (u + 1) % UNIT.length;
-        App.get().car.note("radio unit " + UNIT_NAME[u] + " gave " + lastReport + ", trying " + UNIT_NAME[tryUnit]);
-        freq = target; setFreq(target);
+        if (lastReportAt == 0) return;                                   // the tuner never reports here: nothing to check against
+        if (Math.abs(lastReport - target) < 0.03) return;                // landed
+        if (round >= 2) { App.get().car.note("radio: gave up on " + target + ", tuner at " + lastReport); return; }
+        final int steps = (int) Math.round((target - lastReport) / 0.05);
+        App.get().car.note("radio: tuner at " + lastReport + " not " + target + ", stepping " + steps);
+        final String cmd = steps > 0 ? "ctl_radio_tune=up" : "ctl_radio_tune=down";
+        final int n = Math.min(Math.abs(steps), 420);
+        holdUntil = System.currentTimeMillis() + n * 45L + 1500;
+        App.get().main.post(new Runnable() {
+            int left = n;
+            @Override public void run() {
+                if (serial != fixSerial || !on) return;
+                if (left-- > 0) { param(cmd); App.get().main.postDelayed(this, 40); return; }
+                final long s2 = System.currentTimeMillis();
+                App.get().main.postDelayed(new Runnable() { @Override public void run() { check(target, s2, serial, round + 1); } }, 900);
+            }
+        });
+    }
+
+    /** A frequency report from the tuner (stock app broadcast or car service), raw value as sent. */
+    private void tunerSays(int raw) {
+        lastRaw = raw;
+        double f = decode(raw);
+        if (f > 0) { lastReport = f; lastReportAt = System.currentTimeMillis(); }
+        else if (raw != 0) lastBadAt = System.currentTimeMillis();
     }
 
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
@@ -154,7 +170,7 @@ public class MtcRadio {
 
     void seek(boolean up) {
         if (!on) powerOn();
-        seeking = true; ps = ""; rt = "";
+        seeking = true; seekAt = System.currentTimeMillis(); ps = ""; rt = ""; fixSerial++;
         param(up ? "ctl_radio_seek=up" : "ctl_radio_seek=down");
     }
 
@@ -163,7 +179,7 @@ public class MtcRadio {
         if (!on) return;
         double f = Math.round((freq + (up ? 0.1 : -0.1)) * 10) / 10.0;
         if (f > 108) f = 87.5; if (f < 87.5) f = 108;
-        freq = f; ps = ""; rt = ""; holdUntil = System.currentTimeMillis() + 1200;
+        freq = f; ps = ""; rt = ""; holdUntil = System.currentTimeMillis() + 1200; fixSerial++;
         String cmd = up ? "ctl_radio_tune=up" : "ctl_radio_tune=down";
         param(cmd); param(cmd);
         save();
@@ -217,9 +233,9 @@ public class MtcRadio {
         ts = System.currentTimeMillis();
         switch (t) {
             case "freq": {
-                lastRaw = b.getInt("value", 0);
+                tunerSays(b.getInt("value", 0));
                 double f = decode(lastRaw);
-                if (f > 0) { lastReport = f; lastReportAt = System.currentTimeMillis(); on = true; }
+                if (f > 0) on = true;
                 if (f > 0 && (seeking || System.currentTimeMillis() > holdUntil)) {
                     if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; }
                     freq = f;
@@ -255,14 +271,15 @@ public class MtcRadio {
                 on = "on".equalsIgnoreCase(String.valueOf(i.getStringExtra("state"))) || i.getBooleanExtra("state", false);
                 if (!on) ownFm = false;
             } else if ("content".equals(type)) {
-                double f = decode(i.getIntExtra("freq", 0));
-                if (f > 0) { if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; } freq = f; on = true; }
+                int raw = i.getIntExtra("freq", 0); tunerSays(raw);
+                double f = decode(raw);
+                if (f > 0) { on = true; if (seeking || System.currentTimeMillis() > holdUntil) { if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; } freq = f; save(); } }
                 channel = i.getIntExtra("channel", channel);
             }
             takeRds(i.getExtras());
         } else if ("radio".equals(type)) {               // canbus mirror
             double f = decode(i.getIntExtra("fre", 0));
-            if (f > 0) freq = f;
+            if (f > 0 && (seeking || System.currentTimeMillis() > holdUntil)) freq = f;
         }
         ts = System.currentTimeMillis();
     }
@@ -324,6 +341,8 @@ public class MtcRadio {
 
     String stateJson() {
         checkSource();
+        long now = System.currentTimeMillis();   // this firmware sends no seek_end: a seek is over once the reports go quiet
+        if (seeking && now - seekAt > 1500 && now - lastReportAt > 2500) { seeking = false; save(); }
         try {
             JSONObject o = new JSONObject();
             o.put("ok", ok).put("on", on).put("band", "FM").put("ch", channel).put("ts", ts).put("ps", ps).put("rt", rt)

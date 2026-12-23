@@ -88,8 +88,16 @@
       $$('.pn', el).forEach(function (p) { p.style.height = r.h + 'px'; });
     });
     // the dial's contents keep their design size and are scaled down to the (smaller) dial
-    var d = $('#dial'), L = g.dialL; d.style.left = (g.cx - L / 2) + 'px'; d.style.top = (g.cy - L / 2) + 'px'; d.style.width = d.style.height = L + 'px';
-    d.style.transform = d.style.webkitTransform = 'scale(' + g.dialF.toFixed(4) + ')';
+    // CSS zoom lays the dial out at its real size (no scaled GPU layer: the PX5's GPU corrupts those — blocks, green smears,
+    // the dial vanishing). Lengths on a zoomed element are zoomed too, so its own position is given in its zoomed units.
+    var d = $('#dial'), L = g.dialL, F = g.dialF;
+    if (NC.zoomDial) {
+      d.style.transform = d.style.webkitTransform = ''; d.style.zoom = F;
+      d.style.left = ((g.cx - L * F / 2) / F) + 'px'; d.style.top = ((g.cy - L * F / 2) / F) + 'px'; d.style.width = d.style.height = L + 'px';
+    } else {
+      d.style.left = (g.cx - L / 2) + 'px'; d.style.top = (g.cy - L / 2) + 'px'; d.style.width = d.style.height = L + 'px';
+      d.style.transform = d.style.webkitTransform = 'scale(' + F.toFixed(4) + ')';
+    }
     // strip above the dial: mirror of the cradle below (flat top edge, flared sides, lower edge follows the ring)
     var ts = $('#topStrip'), W2 = g.tsHW, Hs = g.tsBot - g.tsTop, rc = g.H * 0.014, rI = g.bIn;
     ts.style.left = (g.cx - W2) + 'px'; ts.style.top = g.tsTop + 'px'; ts.style.width = (W2 * 2) + 'px'; ts.style.height = Hs + 'px';
@@ -483,7 +491,10 @@
     $('.ts-radio', el).classList.toggle('hidden', !radioOn); $('.ts-nav', el).classList.toggle('hidden', !navOn);
     if (radioOn) {
       $('.ts-ps', el).textContent = ps;
+      var rb = $('.ts-radio', el); rb.style.width = '';
       var box = $('.ts-rt', el), sp = box.firstChild; sp.textContent = rt;
+      // 10% wider than its content, within the strip
+      rb.style.width = Math.min(rb.offsetWidth * 1.1, $('.ts-in', el).clientWidth - 4) + 'px';
       box.classList.remove('scroll'); if (sp.offsetWidth > box.clientWidth) { box.classList.add('scroll'); sp.style.setProperty('--mq', (box.clientWidth - sp.offsetWidth) + 'px'); }
     }
     if (navOn) {
@@ -492,21 +503,6 @@
       var a = $('.ts-arw', el); a.style.backgroundImage = n.iconV ? 'url("' + NC.ORIGIN + 'navicon?v=' + n.iconV + '")' : ''; a.innerHTML = n.iconV ? '' : NC.svg('nav');
     }
   }
-  /* small animated equalizer for the radio (FM audio doesn't pass through Android, so it's a gentle animation) */
-  (function () {
-    var bars = [], t = 0;
-    NC.frame(function (dt) {
-      var cv = $('#topStrip .ts-eq'); if (!cv || !NC.topStripOn || !(NC.st.radio && NC.st.radio.on)) return;
-      var f = NC.fitCanvas(cv), w = f.w, h = f.h, c = cv.getContext('2d'), C = NC.col, n = 9, bw = w / n;
-      t += dt; c.clearRect(0, 0, w, h);
-      for (var i = 0; i < n; i++) {
-        var target = 0.25 + 0.6 * Math.abs(Math.sin(t * (1.3 + i * 0.37) + i * 1.7)) * (0.6 + 0.4 * Math.sin(t * 0.7 + i));
-        bars[i] = (bars[i] || 0) + (target - (bars[i] || 0)) * Math.min(1, dt * 8);
-        var bh = bars[i] * h, g = c.createLinearGradient(0, h, 0, h - bh); g.addColorStop(0, NC.rgba(C.a, 0.9)); g.addColorStop(1, NC.rgba(C.p, 0.9));
-        c.fillStyle = g; c.fillRect(i * bw + bw * 0.18, h - bh, bw * 0.64, bh);
-      }
-    });
-  })();
   /* call screen: big, centred; the unit's own small call bar can't be hidden from here */
   function callScreen(bt) {
     var c = bt && bt.call, inCall = !!(c && c.state > 0), ov = $('#callOv');
