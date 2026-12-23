@@ -105,6 +105,14 @@
     obdConnect: function () { obdState = 'connecting'; setTimeout(function () { obdState = 'live'; }, 2500); return '1'; },
     obdDisconnect: function () { obdState = 'off'; return '1'; },
     obdDtc: function () { setTimeout(function () { window.NC_onNative('dtc', JSON.stringify({ ok: true, stored: dtcs, pending: ['P0300'] })); }, 900); return '1'; },
+    browse: function (pkg, id) {
+      setTimeout(function () {
+        var root = !id, items = root ? [{ id: 'f:Music', t: 'Music', dir: true, s: '412 tracks' }, { id: 'f:Rock', t: 'Rock Classics', dir: true, s: '96 tracks' }, { id: 'f:Greek', t: 'Ελληνικά', dir: true, s: '133 tracks' }, { id: 'p:fav', t: 'Favourites', dir: true, s: 'Playlist' }]
+          : [{ id: 't1', t: 'Rasputin', s: 'Boney M.', play: true }, { id: 't2', t: 'Ma Baker', s: 'Boney M.', play: true }, { id: 't3', t: 'Sunny', s: 'Boney M.', play: true }, { id: 'f:sub', t: 'Live 1978', dir: true, s: '12 tracks' }];
+        window.NC_onNative('browse', JSON.stringify({ pkg: pkg, id: id || 'root', root: root, items: items }));
+      }, 250); return '1';
+    },
+    browsePlay: function () { return '1'; },
     obdClear: function () { dtcs = []; setTimeout(function () { window.NC_onNative('dtc', JSON.stringify({ ok: true, cleared: true, stored: [], pending: [] })); }, 900); return '1'; },
     weather: function () { setTimeout(function () { window.NC_onNative('weather', JSON.stringify({ temp: 13.4, code: 2, isDay: 1, city: 'Athens', sunrise: '2026-12-22T07:36', sunset: '2026-12-22T17:11' })); }, 400); return '1'; },
     perms: function () { return JSON.stringify({ loc: true, mic: true, notif: true, bt: true, home: false }); },

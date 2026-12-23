@@ -250,10 +250,10 @@ public class MtcBt {
             case "answer": callVoid(T_ANSWER, null); break;
             case "hangup": callVoid(hf == 3 ? T_REJECT : T_HANGUP, null); break;
             case "redial": callVoid(T_REDIAL, null); break;
-            case "music_toggle": takeAudio(); callVoid(T_AV_PLAY_PAUSE, null); avPlaying = !avPlaying; break;
-            case "music_next": takeAudio(); callVoid(T_AV_NEXT, null); break;
-            case "music_prev": takeAudio(); callVoid(T_AV_PREV, null); break;
-            case "release": releaseAudio(); break;
+            case "music_toggle": avCmd(T_AV_PLAY_PAUSE); avPlaying = !avPlaying; break;
+            case "music_next": avCmd(T_AV_NEXT); break;
+            case "music_prev": avCmd(T_AV_PREV); break;
+            case "release": releaseForMedia(); break;
             case "sync": syncAsked = true; callVoid(T_SYNC_PHONEBOOK, null); break;
             default: break;
         }
@@ -274,6 +274,20 @@ public class MtcBt {
         try { ((AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE)).setParameters("av_channel_enter=gsm_bt"); } catch (Exception ignored) { }
         btAudio = true;
     }
+    /** Phone-audio command; when we first switch the speakers to Bluetooth the module swallows a command sent at the
+        same moment (the first press did nothing), so it goes out once the switch has settled. */
+    private void avCmd(final int code) {
+        boolean entering = !btAudio || !App.get().car.avChannel().contains("bt");
+        takeAudio();
+        if (!entering) { callVoid(code, null); return; }
+        App.get().main.postDelayed(new Runnable() { @Override public void run() { callVoid(code, null); } }, 900);
+    }
+
+    /** Another player is starting: leave the Bluetooth source even if the unit entered it by itself. */
+    void releaseForMedia() {
+        if (btAudio || App.get().car.avChannel().contains("bt")) { btAudio = true; releaseAudio(); }
+    }
+
     void releaseAudio() {
         if (!btAudio) return;
         btAudio = false;

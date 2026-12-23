@@ -69,7 +69,7 @@
     el.addEventListener('touchstart', down, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
     el.addEventListener('mousedown', down); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     // swallow the click that follows a swipe
-    el.addEventListener('click', function (e) { if (el._swiped && Date.now() - el._swiped < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+    el.addEventListener('click', function (e) { if (el._swiped && Date.now() - el._swiped < 800) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
   NC.swipeH = function (el, cb) { drag(el, 'x', { end: function (d, v) { if (Math.abs(d) > 40 || Math.abs(v) > 0.5) cb(d < 0 ? -1 : 1); } }); };
   NC.longPress = function (root, sel, cb) {
@@ -90,6 +90,17 @@
     // the dial's contents keep their design size and are scaled down to the (smaller) dial
     var d = $('#dial'), L = g.dialL; d.style.left = (g.cx - L / 2) + 'px'; d.style.top = (g.cy - L / 2) + 'px'; d.style.width = d.style.height = L + 'px';
     d.style.transform = d.style.webkitTransform = 'scale(' + g.dialF.toFixed(4) + ')';
+    // strip above the dial: mirror of the cradle below (flat top edge, flared sides, lower edge follows the ring)
+    var ts = $('#topStrip'), W2 = g.tsHW, Hs = g.tsBot - g.tsTop, rc = g.H * 0.014, rI = g.bIn;
+    ts.style.left = (g.cx - W2) + 'px'; ts.style.top = g.tsTop + 'px'; ts.style.width = (W2 * 2) + 'px'; ts.style.height = Hs + 'px';
+    var X = function (x) { return (W2 + x).toFixed(1); }, Y = function (y) { return (y - g.tsTop).toFixed(1); };   // centre-relative → strip coords
+    var yRing = function (x) { return g.cy - Math.sqrt(Math.max(0, rI * rI - x * x)); };
+    var d = 'M' + X(-W2 + rc) + ' ' + Y(g.tsTop) + ' L' + X(W2 - rc) + ' ' + Y(g.tsTop) + ' Q' + X(W2) + ' ' + Y(g.tsTop) + ' ' + X(W2) + ' ' + Y(g.tsTop + rc) +
+      ' L' + X(g.bW) + ' ' + Y(yRing(g.bW)) + ' A' + rI + ' ' + rI + ' 0 0 0 ' + X(-g.bW) + ' ' + Y(yRing(g.bW)) +
+      ' L' + X(-W2) + ' ' + Y(g.tsTop + rc) + ' Q' + X(-W2) + ' ' + Y(g.tsTop) + ' ' + X(-W2 + rc) + ' ' + Y(g.tsTop) + ' Z';
+    var svg = $('.ts-bg', ts); svg.setAttribute('width', W2 * 2); svg.setAttribute('height', Hs); $('path', svg).setAttribute('d', d);
+    $('.ts-in', ts).style.height = (g.tsInner - g.tsTop) + 'px';
+    stripKey = '';
     buildRing();
     halves.L && halves.L.go(halves.L.i, true); halves.R && halves.R.go(halves.R.i, true); dial.go && dial.go(dial.i, true);
   }
@@ -451,23 +462,51 @@
   function pollFast() {
     var g = NC.callJ('gps'); if (g) NC.st.gps = g;
     var o = NC.callJ('obd'); if (o) NC.st.obd = o;
-    var r = NC.callJ('radio'); if (r) { NC.st.radio = r; rdsLine(r); }
+    var r = NC.callJ('radio'); if (r) { NC.st.radio = r; strip(); }
     NC.bg.speed = NC.speedNow();
     if (g && g.lat != null && (!NC.lastPos || Math.abs(NC.lastPos.lat - g.lat) + Math.abs(NC.lastPos.lon - g.lon) > 0.05)) {
       NC.lastPos = { lat: g.lat, lon: g.lon }; NC.store('lastPos', NC.lastPos); weather(true);
     }
   }
-  /* radio station name + radio text across the dial, on every page */
-  var rdsKey = '';
-  function rdsLine(r) {
-    var show = !!(r.on && (r.ps || r.rt)), key = show ? r.ps + '|' + r.rt : '';
-    if (key === rdsKey) return; rdsKey = key;
-    var box = $('#dRds'); box.classList.toggle('hidden', !show); $('#dial').classList.toggle('has-rds', show); if (!show) return;
-    $('#dRdsPs').textContent = r.ps || (r.freq ? r.freq.toFixed(1) : '');
-    $('#dRdsRt').textContent = r.rt || '';
-    var inner = box.firstChild; box.classList.remove('scroll');
-    if (inner.offsetWidth > box.clientWidth) { box.classList.add('scroll'); inner.style.setProperty('--mq', (box.clientWidth - inner.offsetWidth) + 'px'); }
+  /* strip above the dial: RDS while the radio plays, navigation while Maps guides (both: two rows) */
+  var stripKey = '';
+  function strip() {
+    var r = NC.st.radio || {}, n = NC.st.nav || {}, radioOn = !!(r.ok && r.on), navOn = !!n.active;
+    var el = $('#topStrip'), show = radioOn || navOn;
+    if (NC.topStripOn !== show) { NC.topStripOn = show; el.classList.toggle('hidden', !show); NC.emit('frame'); }
+    if (!show) { stripKey = ''; return; }
+    var pre = null; NC.S.radio.presets.forEach(function (p) { if (p.f && r.freq && Math.abs(parseFloat(String(p.f).replace(',', '.')) - r.freq) < 0.05) pre = p; });
+    var ps = r.ps || (pre && pre.n) || (r.freq ? r.freq.toFixed(1) + ' FM' : 'FM'), rt = r.rt || (r.freq ? r.freq.toFixed(1) + ' MHz' : '');
+    var key = radioOn + '|' + navOn + '|' + ps + '|' + rt + '|' + n.text + '|' + n.sub + '|' + n.iconV;
+    if (key === stripKey) return; stripKey = key;
+    el.classList.toggle('both', radioOn && navOn);
+    $('.ts-radio', el).classList.toggle('hidden', !radioOn); $('.ts-nav', el).classList.toggle('hidden', !navOn);
+    if (radioOn) {
+      $('.ts-ps', el).textContent = ps;
+      var box = $('.ts-rt', el), sp = box.firstChild; sp.textContent = rt;
+      box.classList.remove('scroll'); if (sp.offsetWidth > box.clientWidth) { box.classList.add('scroll'); sp.style.setProperty('--mq', (box.clientWidth - sp.offsetWidth) + 'px'); }
+    }
+    if (navOn) {
+      $('.ts-road', el).textContent = n.text || n.title || '';
+      $('.ts-eta', el).textContent = (n.sub || '').split(/\s*[·•|]\s*/).filter(Boolean).join('  ·  ');
+      var a = $('.ts-arw', el); a.style.backgroundImage = n.iconV ? 'url("' + NC.ORIGIN + 'navicon?v=' + n.iconV + '")' : ''; a.innerHTML = n.iconV ? '' : NC.svg('nav');
+    }
   }
+  /* small animated equalizer for the radio (FM audio doesn't pass through Android, so it's a gentle animation) */
+  (function () {
+    var bars = [], t = 0;
+    NC.frame(function (dt) {
+      var cv = $('#topStrip .ts-eq'); if (!cv || !NC.topStripOn || !(NC.st.radio && NC.st.radio.on)) return;
+      var f = NC.fitCanvas(cv), w = f.w, h = f.h, c = cv.getContext('2d'), C = NC.col, n = 9, bw = w / n;
+      t += dt; c.clearRect(0, 0, w, h);
+      for (var i = 0; i < n; i++) {
+        var target = 0.25 + 0.6 * Math.abs(Math.sin(t * (1.3 + i * 0.37) + i * 1.7)) * (0.6 + 0.4 * Math.sin(t * 0.7 + i));
+        bars[i] = (bars[i] || 0) + (target - (bars[i] || 0)) * Math.min(1, dt * 8);
+        var bh = bars[i] * h, g = c.createLinearGradient(0, h, 0, h - bh); g.addColorStop(0, NC.rgba(C.a, 0.9)); g.addColorStop(1, NC.rgba(C.p, 0.9));
+        c.fillStyle = g; c.fillRect(i * bw + bw * 0.18, h - bh, bw * 0.64, bh);
+      }
+    });
+  })();
   /* call screen: big, centred; the unit's own small call bar can't be hidden from here */
   function callScreen(bt) {
     var c = bt && bt.call, inCall = !!(c && c.state > 0), ov = $('#callOv');
@@ -506,7 +545,7 @@
   }
   NC.on('native:wake', function () { NC.overlay.close(); maybeIntro('wake'); });
   NC.on('native:home', function () { if (!NC.overlay.close()) { dial.manualAt = 0; smartDial(); } });
-  NC.on('native:nav', function (n) { if (n) { NC.st.nav = n; tick(true); } });
+  NC.on('native:nav', function (n) { if (n) { NC.st.nav = n; tick(true); strip(); } });
   NC.on('native:bt', function (b) { if (b) { NC.st.bt = b; tick(true); } });
   NC.on('native:perms', function () { if (!$('#ovSettings').classList.contains('hidden')) NC.settings.open(); });
   /* actions mapped to wheel keys in Settings → Wheel keys */

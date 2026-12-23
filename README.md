@@ -18,7 +18,7 @@ part holds two curved buttons, Apps and Settings, which meet at the very bottom.
 - **Halves.** Swipe up or down inside a half to cycle its panels: FM Radio, Bluetooth,
   Now playing, Engine (OBD), Trip + weather, Shortcuts, Navigation. Each half has its own list
   (Settings → Halves).
-- **FM radio.** A minimal panel with 12 presets (hold a preset to save the current station),
+- **FM radio.** A minimal panel with 9 presets in a 3×3 grid (hold a preset to save the current station),
   seek, power and a tuner strip (tap its left/right side to step 100 kHz).
   - Native: the launcher drives the FM tuner itself through the Microntek car service, so the stock Radio app
     never opens. Presets tune directly, power really switches the radio off, and the tuning knob keeps working.

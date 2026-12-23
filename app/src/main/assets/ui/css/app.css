@@ -570,3 +570,84 @@ body.has-wall .ib:not(.big){background:rgba(0,0,0,.3)}
 .obd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 .obd-health{min-width:0}
 .obd-perf{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* gestures: the halves and the dial handle swipes themselves; only lists scroll natively */
+.half,#dial{touch-action:none}
+.scrolly,.np-browse .nb-list{touch-action:pan-y}
+
+/* ===== strip above the dial ===== */
+#topStrip{position:absolute;z-index:6}
+#topStrip .ts-bg{position:absolute;left:0;top:0;overflow:visible}
+#topStrip .ts-bg path{fill:rgba(var(--bg),.88);stroke:rgba(var(--p),.45);stroke-width:1.5}
+.ts-in{position:absolute;left:0;right:0;top:0;display:-webkit-box;display:flex;-webkit-box-orient:vertical;flex-direction:column;-webkit-box-pack:center;justify-content:center;padding:.4rem 1rem;overflow:hidden}
+#topStrip.hidden{display:none}
+.ts-radio,.ts-nav{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;min-height:0;-webkit-box-flex:1;flex:1}
+.ts-radio.hidden,.ts-nav.hidden{display:none}
+.ts-rv,.ts-nv{-webkit-box-flex:1;flex:1;min-width:0;text-align:center}
+.ts-ps{display:block;font-family:var(--orb);font-weight:900;font-size:2.7rem;letter-spacing:.2rem;color:rgb(var(--a));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 calc(1.4rem*var(--glow)) rgba(var(--a),.55)}
+.ts-rt{font-size:1.9rem;color:#fff;white-space:nowrap;overflow:hidden;margin-top:.2rem}
+.ts-rt span{display:inline-block}
+.ts-rt.scroll{text-align:left}
+.ts-rt.scroll span{-webkit-animation:marq 14s linear infinite;animation:marq 14s linear infinite}
+.ts-eq{width:5.2rem;height:4.4rem;margin-left:1rem;-webkit-box-flex:0;flex:none}
+.ts-arw{width:5.6rem;height:5.6rem;-webkit-box-flex:0;flex:none;margin-right:1.2rem;color:rgb(var(--p));background:center/contain no-repeat}
+.ts-arw svg{width:100%;height:100%}
+.ts-road{display:block;font-size:2.3rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-eta{display:block;font-family:var(--orb);font-size:1.35rem;letter-spacing:.1rem;color:rgb(var(--a));margin-top:.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#topStrip.both .ts-nav{border-bottom:1px solid rgba(var(--p),.2);padding-bottom:.3rem}
+#topStrip.both .ts-ps{font-size:2rem}#topStrip.both .ts-rt{font-size:1.5rem}#topStrip.both .ts-eq{height:3rem;width:4rem}
+#topStrip.both .ts-arw{width:4rem;height:4rem}#topStrip.both .ts-road{font-size:1.9rem}#topStrip.both .ts-eta{font-size:1.15rem}
+/* richer navigation page in the circle (design size; the dial scales it) */
+.dn-act .dn-arw{width:14rem;height:14rem}
+.dn-act .dn-dist{font-size:7.6rem;line-height:1}
+.dn-act .dn-road{font-size:3.2rem;font-weight:700;color:#fff;white-space:normal;max-height:7.6rem;line-height:1.18;padding:0 12%;margin-top:.6rem}
+.dn-act .dn-eta{font-size:2.3rem;letter-spacing:.1rem;margin-top:1rem}
+
+/* now playing: bigger text, smaller visualizer, folder browsing */
+.pn .np-art{width:11.5rem;height:11.5rem}
+.pn .np-t{font-size:2.6rem}
+.pn .np-a{font-size:2rem}
+.pn .times{font-size:1.25rem}
+.pn .vizc{max-height:80%}
+.np-ctl .npBrowse{margin-left:1.6rem}
+.np-browse{display:-webkit-box;display:flex;-webkit-box-orient:vertical;flex-direction:column;min-height:0;margin:.8rem 0;border-radius:1.4rem;background:rgba(0,0,0,.25);border:1px solid rgba(var(--p),.15);overflow:hidden}
+.np-browse.hidden,.vizc.hidden{display:none}
+.nb-head{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;padding:.5rem .6rem;border-bottom:1px solid rgba(var(--p),.15)}
+.nb-title{-webkit-box-flex:1;flex:1;text-align:center;font-family:var(--orb);font-size:1.2rem;letter-spacing:.2rem;color:rgb(var(--p));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-list{-webkit-box-flex:1;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.nb-it{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;padding:1rem 1.2rem;border-bottom:1px solid rgba(var(--tx),.05)}
+.nb-it:active{background:rgba(var(--p),.15)}
+.nb-it i{width:2.6rem;height:2.6rem;margin-right:1.2rem;-webkit-box-flex:0;flex:none;color:rgba(var(--a),.9)}
+.nb-it:not(.dir) i{color:rgba(var(--p),.8)}
+.nb-it i svg{width:100%;height:100%}
+.nb-it div{min-width:0}
+.nb-it b{display:block;font-size:1.9rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-it small{display:block;font-size:1.4rem;color:rgba(var(--tx),.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-wait{padding:2rem;text-align:center}
+.pn.browsing .np-top .np-art{width:7rem;height:7rem}
+.pn.browsing .np-t{font-size:2.1rem}.pn.browsing .np-a{font-size:1.6rem}
+/* strip text sized for the cradle's width */
+.ts-ps{font-size:2.2rem;letter-spacing:.12rem}
+.ts-rt{font-size:1.7rem}
+.ts-eq{width:4.4rem;height:4rem;margin-left:.6rem}
+.ts-arw{width:4.6rem;height:4.6rem;margin-right:.8rem}
+.ts-road{font-size:1.9rem;white-space:normal;line-height:1.15;max-height:4.4rem;overflow:hidden}
+.ts-eta{font-size:1.15rem;letter-spacing:0}
+#topStrip.both .ts-ps{font-size:1.7rem}#topStrip.both .ts-rt{font-size:1.3rem}#topStrip.both .ts-eq{height:2.6rem;width:3.4rem}
+#topStrip.both .ts-arw{width:3.4rem;height:3.4rem}#topStrip.both .ts-road{font-size:1.5rem;white-space:nowrap}#topStrip.both .ts-eta{font-size:1rem}
+/* strip: the shape itself stays see-through (outline only); each row gets a dark box just big enough for its content */
+#topStrip .ts-bg path{fill:none;stroke:rgba(var(--p),.3)}
+.ts-in{-webkit-box-align:center;align-items:center}
+.ts-radio,.ts-nav{-webkit-box-flex:0;flex:0 1 auto;max-width:100%;box-sizing:border-box;padding:.4rem 1.1rem;margin:.2rem 0;border-radius:1.4rem;
+  background:rgba(var(--bg),.88);border:1px solid rgba(var(--p),.35);box-shadow:0 0 1.4rem rgba(var(--p),.15) inset}
+.ts-rv,.ts-nv{-webkit-box-flex:0;flex:0 1 auto}
+#topStrip.both .ts-nav{border-bottom:1px solid rgba(var(--p),.35);padding-bottom:.4rem}
+.ts-ps{font-size:2rem;letter-spacing:.06rem}
+
+/* radio presets: 3×3 with bigger numbers and names */
+.presets{grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:.8rem}
+.pn .presets.grow{grid-auto-rows:minmax(5.4rem,1fr)}
+.presets button{padding:0 .5rem}
+.presets button b{font-size:2.2rem;line-height:1.1}
+.presets button small{font-size:1.45rem;margin-top:.15rem}
+.presets button.empty b{font-size:1.8rem}

@@ -86,7 +86,7 @@
       sec('NOW PLAYING', row('Notification access', 'Needed to show title/art and control any player', btn('OPEN', 'permNotif')));
   };
   R.radio = function () {
-    var ps = S().radio.presets.map(function (p, i) {
+    var ps = S().radio.presets.slice(0, 9).map(function (p, i) {
       return '<div class="li"><div class="nm">Preset ' + (i + 1) + '</div><input class="txt sm" data-txt="radio.presets.' + i + '.f" value="' + NC.esc(p.f) + '" placeholder="99.5"><input class="txt" style="width:20rem" data-txt="radio.presets.' + i + '.n" value="' + NC.esc(p.n) + '" placeholder="Station name"></div>';
     }).join('');
     return sec('PRESETS (FM)', ps, 'Hold a preset on the Radio panel to save the current station. Tapping a preset seeks until that frequency is reached.') +

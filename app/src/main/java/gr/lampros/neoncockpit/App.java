@@ -27,7 +27,7 @@ public class App extends Application {
     public ObdManager obd;
     public MtcRadio radio;
     public MtcBt bt;
-    public MediaHub media;
+    public MediaHub media; MediaBrowse browse;
     public KeyRouter keys;
     public VizTap viz;
     public MtcCar car;
@@ -47,6 +47,7 @@ public class App extends Application {
         radio = new MtcRadio(this);
         bt = new MtcBt(this);
         media = new MediaHub(this);
+        browse = new MediaBrowse(this);
         keys = new KeyRouter(this);
         viz = new VizTap();
         car = new MtcCar(this);

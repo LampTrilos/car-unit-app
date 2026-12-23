@@ -134,6 +134,10 @@ public class Bridge {
     @JavascriptInterface public String obdConnect(String addr) { app.obd.connect(addr); return "1"; }
     @JavascriptInterface public String obdDisconnect() { app.obd.stop(); return "1"; }
     @JavascriptInterface public String obdDtc() { app.obd.request("dtc"); return "1"; }
+    /** Folder browsing in a player (Poweramp…); results arrive as "browse" events. */
+    @JavascriptInterface public String browse(String pkg, String id) { app.browse.open(pkg, id); return "1"; }
+    @JavascriptInterface public String browsePlay(String id) { app.browse.play(id); return "1"; }
+
     @JavascriptInterface public String obdClear() { app.obd.request("clear"); return "1"; }
     /** Start / stop logging the drive to a CSV file; returns the file path. */
     @JavascriptInterface public String obdRecord(String on) {

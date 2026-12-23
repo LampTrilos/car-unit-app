@@ -131,6 +131,9 @@ public class MtcCar {
         if (b != null && (type.toLowerCase().contains("radio") || type.toLowerCase().contains("rds"))) app.radio.takeRds(b);
     }
 
+    /** Free-text line in the diagnostics log. */
+    void note(String text) { remember("note", text); }
+
     private synchronized void remember(String type, String text) {
         log.addLast(type + ' ' + text);
         while (log.size() > 40) log.removeFirst();

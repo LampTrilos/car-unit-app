@@ -156,6 +156,10 @@ public class MediaHub {
         MediaController.TransportControls t = c.getTransportControls();
         PlaybackState s = c.getPlaybackState();
         boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
+        // starting a phone/streaming player: the unit's own radio / Bluetooth source must let go first, otherwise it
+        // takes the speakers back a moment later and the player pauses ("stops after 2 seconds")
+        boolean starting = "play".equals(cmd) || "next".equals(cmd) || "prev".equals(cmd) || (("toggle".equals(cmd) || "playpause".equals(cmd)) && !playing);
+        if (starting && !c.getPackageName().startsWith("com.microntek")) { App.get().radio.releaseForMedia(); App.get().bt.releaseForMedia(); }
         switch (cmd) {
             case "toggle": case "playpause": if (playing) t.pause(); else t.play(); break;
             case "play": t.play(); break;

@@ -34,20 +34,23 @@
   /* ---------------- RADIO ---------------- */
   P.radio = function (el) {
     el.innerHTML = head('FM RADIO', '<span class="chip" id="rChip">OFF</span>') +
-      '<div class="r-main"><div class="r-freq"><b class="rF">--.-</b><small>MHz</small></div><div class="r-name rN">&nbsp;</div><div class="r-rt marquee"><span class="rT"></span></div></div>' +
+      '<div class="r-main"><div class="r-freq"><b class="rF">--.-</b><small>MHz</small></div><div class="r-name rN">&nbsp;</div></div>' +
       '<canvas class="tuner"></canvas>' +
       '<div class="row-c r-ctl"><button class="ib" data-r="prev">' + NC.svg('seekL') + '</button><button class="ib big rP">' + NC.svg('power') + '</button><button class="ib" data-r="next">' + NC.svg('seekR') + '</button></div>' +
       '<div class="presets grow"></div>';
     var tuner = q(el, '.tuner'), tctx = tuner.getContext('2d'), presetsEl = q(el, '.presets'), lastF = null, lastDraw = '';
-    // tap the tuning scale: left half steps down, right half steps up (100 kHz)
-    tuner.addEventListener('click', function (e) { var r = tuner.getBoundingClientRect(); NC.radio.step(e.clientX > r.left + r.width / 2); });
+    // tap the tuning scale: jump to the frequency under the finger
+    tuner.addEventListener('click', function (e) {
+      var r = tuner.getBoundingClientRect(), pad = 14, x = NC.clamp((e.clientX - r.left - pad) / (r.width - pad * 2), 0, 1);
+      NC.radio.tune(Math.round((87.5 + x * (108 - 87.5)) * 10) / 10);
+    });
     /* the 12 buttons are built once and updated in place: rebuilding them while a finger is on one swallowed the tap */
     var pBtns = [];
-    for (var pi = 0; pi < 12; pi++) { var pb = document.createElement('button'); pb.setAttribute('data-pi', pi); pb.innerHTML = '<b></b><small></small>'; presetsEl.appendChild(pb); pBtns.push(pb); }
+    for (var pi = 0; pi < 9; pi++) { var pb = document.createElement('button'); pb.setAttribute('data-pi', pi); pb.innerHTML = '<b></b><small></small>'; presetsEl.appendChild(pb); pBtns.push(pb); }
     function presetF(p) { return p && p.f ? parseFloat(String(p.f).replace(',', '.')) : NaN; }
     function renderPresets(cur) {
       var ps = NC.S.radio.presets;
-      for (var i = 0; i < 12; i++) {
+      for (var i = 0; i < 9; i++) {
         var p = ps[i] || {}, f = presetF(p), b = pBtns[i], on = p.f && cur && Math.abs(f - cur) < 0.05;
         var cls = p.f ? (on ? 'on' : '') : 'empty'; if (b.className.indexOf('saving') >= 0) cls += ' saving';
         if (b.className !== cls) b.className = cls;
@@ -94,8 +97,7 @@
       q(el, '.rF').textContent = f ? f.toFixed(1) : '--.-';
       var pre = null; NC.S.radio.presets.forEach(function (p) { if (p.f && f && Math.abs(parseFloat(p.f) - f) < 0.05) pre = p; });
       q(el, '.rN').textContent = r.ps || (pre && pre.n) || (r.ch ? 'Preset ' + r.ch : on ? 'FM' : 'Radio is off');
-      var rtEl = q(el, '.rT'), rtTxt = on ? (r.rt || '') : '';
-      if (rtEl.textContent !== rtTxt) { rtEl.textContent = rtTxt; var box = rtEl.parentNode; box.classList.toggle('scroll', rtEl.offsetWidth > box.clientWidth); box.style.setProperty('--mq', (box.clientWidth - rtEl.offsetWidth) + 'px'); }
+      q(el, '.rP').classList.toggle('on', on);   // power button lit while the radio plays
       var chip = q(el, '#rChip'); chip.textContent = on && r.seeking ? 'SEEKING' : on ? (r.st ? 'STEREO' : 'ON AIR') : 'OFF'; chip.className = 'chip ' + (on && r.seeking ? 'busy' : on ? 'live' : '');
       var key = f + '|' + NC.S.radio.presets.map(function (p) { return p.f; }).join(',') + '|' + NC.scale;
       if (key !== lastDraw) { drawTuner(f); lastDraw = key; }
@@ -166,10 +168,42 @@
     el.innerHTML = head('NOW PLAYING', '<span class="chip npChip">—</span>') +
       '<div class="np-top"><div class="np-art">' + NC.svg('music') + '</div><div class="np-meta"><div class="np-t">Nothing playing</div><div class="np-a">Tap MUSIC to start</div><div class="prog"><i></i></div><div class="times"><span class="npPos">0:00</span> / <span class="npDur">0:00</span></div></div></div>' +
       '<canvas class="vizc grow"></canvas>' +
-      '<div class="row-c"><button class="ib" data-cmd="prev">' + NC.svg('prev') + '</button><button class="ib big npPlay" data-cmd="toggle">' + playIcons() + '</button><button class="ib" data-cmd="next">' + NC.svg('next') + '</button></div>';
+      '<div class="np-browse hidden grow"><div class="nb-head"><button class="ib sm nbBack">' + NC.svg('back') + '</button><span class="nb-title">FOLDERS</span><button class="ib sm nbClose">' + NC.svg('close') + '</button></div><div class="nb-list scrolly"></div></div>' +
+      '<div class="row-c np-ctl"><button class="ib" data-cmd="prev">' + NC.svg('prev') + '</button><button class="ib big npPlay" data-cmd="toggle">' + playIcons() + '</button><button class="ib" data-cmd="next">' + NC.svg('next') + '</button><button class="ib npBrowse" title="Folders">' + NC.svg('folder') + '</button></div>';
     NC.viz.attach(q(el, '.vizc'), function () { var s = NC.S.viz.style; return s === 'ring' ? 'mirror' : s; });
+    /* ---- folder browsing (Poweramp and other players that share their library; the visualizer hides meanwhile) ---- */
+    var nb = q(el, '.np-browse'), nbList = q(el, '.nb-list'), stack = [], bPkg = '';
+    function browsePkg() { var m = NC.st.media || {}, p = m.pkg || ''; return p && p.indexOf('spotify') < 0 ? p : (NC.S.music.offline || p); }
+    function browseOpen(on) { nb.classList.toggle('hidden', !on); q(el, '.vizc').classList.toggle('hidden', on); el.classList.toggle('browsing', on); }
+    function browseGo(id, title) { nbList.innerHTML = '<div class="muted nb-wait">Loading…</div>'; q(el, '.nb-title').textContent = title || 'FOLDERS'; NC.call('browse', bPkg, id || ''); }
+    NC.on('native:browse', function (r) {
+      if (!r || r.pkg !== bPkg || nb.classList.contains('hidden')) return;
+      if (r.error) {
+        var why = r.error === 'nobrowse' || r.error === 'refused' ? NC.appLabel(bPkg) + ' doesn\'t share its folders with other apps' : r.error === 'noplayer' ? 'Start a player first' : 'Nothing here';
+        nbList.innerHTML = '<div class="muted nb-wait">' + NC.esc(why) + '</div>'; return;
+      }
+      if (r.root) stack = [{ id: r.id, t: 'FOLDERS' }];
+      q(el, '.nbBack').style.visibility = stack.length > 1 ? 'visible' : 'hidden';
+      nbList.innerHTML = (r.items || []).map(function (it) {
+        return '<div class="nb-it' + (it.dir ? ' dir' : '') + '" data-id="' + NC.esc(it.id) + '" data-dir="' + (it.dir ? 1 : 0) + '" data-t="' + NC.esc(it.t) + '"><i>' + NC.svg(it.dir ? 'folder' : 'note') + '</i><div><b>' + NC.esc(it.t) + '</b>' + (it.s ? '<small>' + NC.esc(it.s) + '</small>' : '') + '</div></div>';
+      }).join('') || '<div class="muted nb-wait">Empty</div>';
+      nbList.scrollTop = 0;
+    });
     el.addEventListener('click', function (e) {
-      var b = e.target.closest('button');
+      var b = e.target.closest('button'), it = e.target.closest('.nb-it');
+      if (it) {
+        if (it.dataset.dir === '1') { stack.push({ id: it.dataset.id, t: it.dataset.t }); browseGo(it.dataset.id, it.dataset.t); }
+        else { NC.call('browsePlay', it.dataset.id); NC.toast('music', 'Playing', it.dataset.t, 'p', { ms: 2500 }); }
+        return;
+      }
+      if (b && b.classList.contains('npBrowse')) {
+        if (!nb.classList.contains('hidden')) { browseOpen(false); return; }
+        bPkg = browsePkg();
+        if (bPkg.indexOf('spotify') >= 0) { NC.toast('music', 'Spotify can\'t be browsed', 'Spotify only shares its library with approved apps — Poweramp works', 'a', { ms: 5000 }); return; }
+        stack = []; browseOpen(true); browseGo('', 'FOLDERS'); return;
+      }
+      if (b && b.classList.contains('nbClose')) { browseOpen(false); return; }
+      if (b && b.classList.contains('nbBack')) { if (stack.length > 1) { stack.pop(); var top = stack[stack.length - 1]; browseGo(top.id, top.t); } return; }
       if (b && b.dataset.cmd) NC.media.cmd(b.dataset.cmd);
       else if (e.target.closest('.np-art, .np-meta')) NC.music.open();   // Spotify if online, else the offline player
     });

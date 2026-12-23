@@ -23,10 +23,16 @@
       var x0 = g.bW + gB - d, x1 = g.bW + g.bFl + gB - d, y1 = g.H + 2;
       c.beginPath(); c.moveTo(cx - x0, cy); c.lineTo(cx - x1, y1); c.lineTo(cx + x1, y1); c.lineTo(cx + x0, cy); c.closePath();
     }
+    function topSlot(d) {   // room for the strip above the dial
+      if (!NC.topStripOn) return false;
+      var x0 = g.bW + gB - d, x1 = g.bW + g.bFl + gB - d;
+      c.beginPath(); c.moveTo(cx - x0, cy); c.lineTo(cx - x1, -4); c.lineTo(cx + x1, -4); c.lineTo(cx + x0, cy); c.closePath(); return true;
+    }
     function erase(shrink) {
       c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000';
       cuts.forEach(function (k) { c.beginPath(); c.arc(k[0], k[1], k[2] - shrink, 0, Math.PI * 2); c.fill(); });
       notch(shrink); c.fill();
+      if (topSlot(shrink)) c.fill();
       c.restore();
     }
     [g.L, g.R].forEach(function (P, i) {
@@ -66,6 +72,7 @@
         c.strokeStyle = L[1]; c.lineWidth = L[0];
         cuts.forEach(function (q) { c.beginPath(); c.arc(q[0], q[1], q[2], 0, Math.PI * 2); c.stroke(); });
         notch(0); c.stroke();
+        if (topSlot(0)) c.stroke();
       });
       c.restore();
     });
@@ -127,7 +134,7 @@
     c.strokeStyle = gl; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, g.Rd, Math.PI * 1.32, Math.PI * 1.68); c.stroke();
   }
   NC.frameLayer = {
-    init: function (c) { cv = c; ctx = cv.getContext('2d'); draw(); NC.on('resize', draw); NC.on('look', draw); },
+    init: function (c) { cv = c; ctx = cv.getContext('2d'); draw(); NC.on('resize', draw); NC.on('look', draw); NC.on('frame', draw); },
     redraw: function () { if (cv) draw(); }
   };
 })();

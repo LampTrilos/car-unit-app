@@ -21,11 +21,16 @@
     <div class="d-track" id="dTrack"></div>
     <div class="d-dots" id="dDots"></div>
     <div class="d-auto" id="dAuto">AUTO</div>
-    <div class="d-rds hidden" id="dRds"><div class="d-rds-in"><b id="dRdsPs"></b><span id="dRdsRt"></span></div></div>
   </section>
 
   <div id="ring"></div>
 </div>
+
+<!-- STRIP ABOVE THE DIAL: radio RDS and / or navigation, only while there is something to show -->
+<div id="topStrip" class="hidden"><svg class="ts-bg"><path/></svg><div class="ts-in">
+  <div class="ts-nav hidden"><div class="ts-arw"></div><div class="ts-nv"><b class="ts-road"></b><span class="ts-eta"></span></div></div>
+  <div class="ts-radio hidden"><div class="ts-rv"><b class="ts-ps"></b><div class="ts-rt"><span></span></div></div><canvas class="ts-eq"></canvas></div>
+</div></div>
 
 <!-- CALL SCREEN: big, dead centre, over everything of ours -->
 <div id="callOv" class="hidden"><div class="cl-box"><div class="cl-st">INCOMING CALL</div><div class="cl-who"></div><div class="cl-num"></div><div class="cl-tm"></div>

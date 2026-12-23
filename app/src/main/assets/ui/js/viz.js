@@ -6,12 +6,21 @@
 (function () {
   'use strict';
   var cv, ctx, N = 48, bands = new Float32Array(N), peaks = new Float32Array(N), synth = 0;
-  var art = new Image(), artOK = false, artSrc = '', spin = 0, idleT = 0;
+  var art = new Image(), artOK = false, artSrc = '', spin = 0, idleT = 0, emptyN = 0;
   art.onload = function () { artOK = true; };
 
   NC.viz = {
     playing: false,
-    setArt: function (src) { if (src && src !== artSrc) { artSrc = src; artOK = false; art.src = src; } if (!src) { artSrc = ''; artOK = false; } },
+    setArt: function (src) {
+      if (src) {
+        emptyN = 0;
+        if (src === artSrc) return;
+        artSrc = src;
+        var next = new Image();
+        next.onload = function () { if (artSrc === src) { art = next; artOK = true; } };
+        next.src = src;                        // the old cover stays on screen until this one is ready
+      } else if (++emptyN >= 4) { artSrc = ''; artOK = false; }   // only drop it if it's really gone
+    },
     /* attach a canvas; style() returns the style name to draw */
     attach: function (canvas, style) { items.push({ cv: canvas, ctx: canvas.getContext('2d'), style: style }); }
   };

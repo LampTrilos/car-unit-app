@@ -76,11 +76,43 @@ public class MtcRadio {
     private void param(String kv) { App.get().car.setParam(kv); }
     private static int hz(double mhz) { return (int) Math.round(mhz * 10) * 100000; }
 
-    /** Jump straight to a frequency: through the car service and, as a second route, the audio HAL. */
-    private void setFreq(double mhz) {
-        String kv = "ctl_radio_frequency=" + hz(mhz);
+    /* Firmwares disagree on the unit of ctl_radio_frequency (RadioSB: Hz; others kHz, 10 kHz or 100 kHz). A value in
+       the wrong unit makes the tuner fall back to 87.5. So we try the units in turn, check the frequency the tuner
+       reports back, and remember the one that worked. */
+    private static final long[] UNIT = {1_000_000, 1_000, 100, 10};   // multiply MHz by this
+    private static final String[] UNIT_NAME = {"Hz", "kHz", "10kHz", "100kHz"};
+    private volatile double lastReport; private volatile long lastReportAt;
+    private int tryUnit = -1, tries;
+
+    private int unit() { return sp.getInt("fUnit", 0); }
+    private boolean unitOk() { return sp.getBoolean("fUnitOk", false); }
+
+    /** Jump straight to a frequency (through the car service and, as a second route, the audio HAL). */
+    private void setFreq(final double mhz) {
+        final int u = tryUnit >= 0 ? tryUnit : unit();
+        String kv = "ctl_radio_frequency=" + Math.round(Math.round(mhz * 10) * UNIT[u] / 10.0);
         param(kv);
         try { am.setParameters(kv); } catch (Exception ignored) { }
+        if (unitOk()) return;
+        final long sent = System.currentTimeMillis();
+        App.get().main.postDelayed(new Runnable() {
+            @Override public void run() { verify(mhz, u, sent); }
+        }, 1300);
+    }
+
+    private synchronized void verify(double target, int u, long sent) {
+        if (unitOk() || !on) return;
+        if (lastReportAt < sent) return;                 // the tuner said nothing: no evidence either way
+        if (Math.abs(lastReport - target) < 0.06) {     // it landed where we asked: this is the unit
+            sp.edit().putInt("fUnit", u).putBoolean("fUnitOk", true).apply();
+            tryUnit = -1; tries = 0;
+            App.get().car.note("radio unit = " + UNIT_NAME[u]);
+            return;
+        }
+        if (++tries >= UNIT.length) { tryUnit = -1; tries = 0; App.get().car.note("radio unit: no match"); return; }
+        tryUnit = (u + 1) % UNIT.length;
+        App.get().car.note("radio unit " + UNIT_NAME[u] + " gave " + lastReport + ", trying " + UNIT_NAME[tryUnit]);
+        freq = target; setFreq(target);
     }
 
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
@@ -148,6 +180,7 @@ public class MtcRadio {
             case "on": case "start": powerOn(); break;
             case "off": powerOff(); break;
             case "toggle": if (on) powerOff(); else powerOn(); break;
+            case "release": releaseForMedia(); break;
             case "open": Util.launch(ctx, pkg); break;   // the stock app, only when asked explicitly
             default: break;
         }
@@ -186,6 +219,7 @@ public class MtcRadio {
             case "freq": {
                 lastRaw = b.getInt("value", 0);
                 double f = decode(lastRaw);
+                if (f > 0) { lastReport = f; lastReportAt = System.currentTimeMillis(); on = true; }
                 if (f > 0 && (seeking || System.currentTimeMillis() > holdUntil)) {
                     if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; }
                     freq = f;
@@ -268,7 +302,7 @@ public class MtcRadio {
         avCheckedAt = now;
         String av = App.get().car.avChannel();
         if (av.isEmpty()) return;
-        boolean fm = av.contains("fm");
+        boolean fm = av.contains("fm") || av.contains("radio");
         if (on && !fm && now - ts > 2500) { on = false; ownFm = false; }
         else if (!on && fm) on = true;
     }
@@ -300,6 +334,12 @@ public class MtcRadio {
     }
 
     volatile long sentAt; volatile int sentCode = -1;
+
+    /** Another player (Spotify…) is starting: leave the fm source, also when the unit itself started the radio. */
+    void releaseForMedia() {
+        String av = App.get().car.avChannel();
+        if (on || ownFm || av.contains("fm")) powerOff();
+    }
 
     /** Radio is the active audio source. */
     boolean active() { return on; }

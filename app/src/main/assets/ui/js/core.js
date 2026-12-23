@@ -146,7 +146,13 @@
     if (NC.call('prefSet', key, s) == null) { try { localStorage.setItem('nc.' + key, s); } catch (e) {} }
   };
   NC.S = NC.merge(NC.deep(NC.DEFAULTS), NC.load('settings', {}));
-  while (NC.S.radio.presets.length < 12) NC.S.radio.presets.push({ f: '', n: '' });   // older saves had 8
+  // 9 presets (3×3). Stations saved in old slots 10–12 move into empty slots instead of being lost.
+  (function (ps) {
+    var extra = ps.slice(9).filter(function (p) { return p && p.f; });
+    ps.length = Math.min(ps.length, 9);
+    while (ps.length < 9) ps.push({ f: '', n: '' });
+    for (var i = 0; i < 9 && extra.length; i++) if (!ps[i].f) ps[i] = extra.shift();
+  })(NC.S.radio.presets);
   if (!NC.S.mig2) { NC.S.mig2 = 1; NC.S.scanlines = false; if (NC.S.perf === 'balanced') NC.S.perf = 'smooth'; NC.store('settings', NC.S); }
   var saveT = 0;
   NC.save = function () { clearTimeout(saveT); saveT = setTimeout(function () { NC.store('settings', NC.S); }, 250); NC.emit('settings', NC.S); };
@@ -198,7 +204,12 @@
     g.bW = Math.min(g.bIn * 0.82, g.bIn - gapB * 2); g.bGap = Math.max(2, h * 0.005); g.bFl = h * 0.008;
     g.bSeg = (g.bW - g.bGap) / 1.5;
     g.bCut = g.bOut + gapB;
+    // strip above the dial (radio RDS / navigation): a mirror image of the cradle below it
+    g.tsTop = g.pTop; g.tsInner = g.cy - g.bIn - g.bGap;                          // flat-bottomed content area above the ring
+    g.tsBot = g.cy - Math.sqrt(Math.max(0, g.bIn * g.bIn - g.bW * g.bW));         // where its outer edges meet the ring
+    g.tsHW = g.bW + g.bFl;
     g.arcA = 56;
+    // strip above the dial (radio RDS / navigation), shown only when there is something to show
     g.pInner = g.Rd * 0.42;           // how far the half tucks under the dial (from centre)
     g.L = { x: m, y: g.pTop, w: g.cx - g.pInner - m, h: g.pBot - g.pTop };
     g.R = { x: g.cx + g.pInner, y: g.pTop, w: g.cx - g.pInner - m, h: g.pBot - g.pTop };
@@ -281,6 +292,10 @@
     snow: 'M11 2h2v5.2l3-1.8 1 1.7-4 2.4V11h1.6l2.4-4 1.7 1-1.8 3H22v2h-5.2l1.8 3-1.7 1-2.4-4H13v1.5l4 2.4-1 1.7-3-1.8V22h-2v-5.2l-3 1.8-1-1.7 4-2.4V13H9.5l-2.4 4-1.7-1 1.8-3H2v-2h5.2l-1.8-3 1.7-1 2.4 4H11V9.5L7 7.1l1-1.7 3 1.8z',
     up: 'M12 6 5 13l1.4 1.4L12 8.8l5.6 5.6L19 13z',
     down: 'M12 18l7-7-1.4-1.4-5.6 5.6-5.6-5.6L5 11z',
+    folder: 'M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
+    back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+    close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+    note: 'M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z',
     trash: 'M7 6h10l-1 15H8zm3-3h4l1 1h4v2H5V4h4z',
     plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z'
   };
