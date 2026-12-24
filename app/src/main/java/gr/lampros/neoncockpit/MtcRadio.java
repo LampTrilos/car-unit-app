@@ -181,6 +181,7 @@ public class MtcRadio {
 
     synchronized void powerOn() {
         App.get().bt.releaseAudio();
+        App.get().media.pauseOthers();   // Poweramp & co. don't always pause for the radio by themselves
         try { am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); } catch (Exception ignored) { }
         param("av_focus_gain=fm");
         param("av_channel_enter=fm");
@@ -199,7 +200,8 @@ public class MtcRadio {
         try { am.abandonAudioFocus(focus); } catch (Exception ignored) { }
         param("av_focus_loss=fm");
         param("av_channel_exit=fm");
-        ownFm = false; on = false; seeking = false; ts = System.currentTimeMillis();
+        param("av_channel_enter=sys");   // hand the speakers back to Android audio, so a music app can play again
+        ownFm = false; on = false; seeking = false; tuning = false; fixSerial++; ts = System.currentTimeMillis();
     }
 
     void tune(double mhz) {

@@ -55,16 +55,45 @@ public class MediaHub {
         } catch (Exception ignored) { }
     }
 
+    private volatile String lastPlayer = "";   // the last app that actually played (Poweramp…)
+
+    /* The player to show and control: one that is playing; otherwise keep the last one that played, rather than
+       whichever session happens to be listed first (after the radio that was the Microntek radio's own session, so
+       PLAY went nowhere). */
     private void pick(List<MediaController> list) {
         if (list == null || list.isEmpty()) return;
-        MediaController best = null;
+        MediaController playing = null, last = null, any = null;
         for (MediaController c : list) {
-            if (c.getPackageName().equals(ctx.getPackageName())) continue;
+            String p = c.getPackageName();
+            if (p.equals(ctx.getPackageName())) continue;
             PlaybackState s = c.getPlaybackState();
-            if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { best = c; break; }
-            if (best == null) best = c;
+            if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { playing = c; break; }
+            if (p.equals(lastPlayer)) last = c;
+            if (any == null && !p.startsWith("com.microntek.radio")) any = c;
         }
-        if (best != null) cur = best;
+        if (playing != null) { cur = playing; if (!playing.getPackageName().startsWith("com.microntek.radio")) lastPlayer = playing.getPackageName(); }
+        else if (last != null) cur = last;
+        else if (cur == null || !list.contains(cur)) { if (any != null) cur = any; }
+    }
+
+    /** The radio is starting: pause whatever else plays, so the two aren't heard together. */
+    void pauseOthers() {
+        try {
+            if (msm == null) return;
+            for (MediaController c : msm.getActiveSessions(new ComponentName(ctx, MediaListener.class))) {
+                String p = c.getPackageName();
+                if (p.equals(ctx.getPackageName()) || p.startsWith("com.microntek.radio")) continue;
+                PlaybackState s = c.getPlaybackState();
+                if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { lastPlayer = p; c.getTransportControls().pause(); }
+            }
+        } catch (Exception ignored) { }
+        if (lgPkg != null) {   // a player without a media session (only seen through its notification): a pause key
+            try {
+                android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE));
+                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE));
+            } catch (Exception ignored) { }
+        }
     }
 
     private MediaController controller() {
@@ -159,7 +188,10 @@ public class MediaHub {
         // starting a phone/streaming player: the unit's own radio / Bluetooth source must let go first, otherwise it
         // takes the speakers back a moment later and the player pauses ("stops after 2 seconds")
         boolean starting = "play".equals(cmd) || "next".equals(cmd) || "prev".equals(cmd) || (("toggle".equals(cmd) || "playpause".equals(cmd)) && !playing);
-        if (starting && !c.getPackageName().startsWith("com.microntek")) { App.get().radio.releaseForMedia(); App.get().bt.releaseForMedia(); }
+        if (starting && !c.getPackageName().startsWith("com.microntek")) {
+            App.get().radio.releaseForMedia(); App.get().bt.releaseForMedia();
+            App.get().car.setParam("av_channel_enter=sys");   // make sure the speakers carry Android audio again
+        }
         switch (cmd) {
             case "toggle": case "playpause": if (playing) t.pause(); else t.play(); break;
             case "play": t.play(); break;

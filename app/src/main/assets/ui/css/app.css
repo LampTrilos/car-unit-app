@@ -670,3 +670,8 @@ body.has-wall .ib:not(.big){background:rgba(0,0,0,.3)}
 .ts-eq{display:none}
 .ts-in{padding-left:.3rem;padding-right:.3rem}
 .ts-radio{-webkit-box-pack:center;justify-content:center}
+
+/* clock page: time and date 15% bigger, no morning/afternoon line */
+.clk{font-size:9.66rem}
+.clk-s{display:none}
+.clk-d{font-size:3.9rem}
