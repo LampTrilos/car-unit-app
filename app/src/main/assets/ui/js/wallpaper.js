@@ -79,40 +79,41 @@
     return k ? { k: 1, x: x, y: y, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10, life: 0, max: 2 + Math.random() * 3, s: 0.8 + Math.random() * 1.4, ph: Math.random() * 6 }
              : { k: 0, x: x, y: y, vx: (Math.random() - 0.3) * 18, vy: -(25 + Math.random() * 55), life: 0, max: 3 + Math.random() * 4, s: 1 + Math.random() * 2.2, ph: Math.random() * 6 };
   }
-  var glowT = 0;
+  var glowT = 0, sprites = null;
+  function sprite(c0, c1, c2) {
+    var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d');
+    var g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, c0); g.addColorStop(0.4, c1); g.addColorStop(1, c2);
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c;
+  }
 
   NC.wall = {
     sync: sync,
     active: function () { return ok && !!src; },
     img: function () { return img; },
     cover: cover,
-    /* full background draw used by bg.js; returns true if it drew */
-    draw: function (ctx, W, H, dt) {
-      if (!ok || !src) return false;
-      try { ctx.drawImage(compose(W, H), 0, 0); } catch (e) { cache = null; cacheKey = ''; return false; }
-      var Wl = NC.S.wall || {};
-      if (NC.S.colors.fx === 'embers' && NC.S.perf !== 'lite' && Wl.fx !== false) {
-        var dpr = W / Math.max(1, window.innerWidth);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        if (glowPt) {   // the staff's light breathes
-          glowT += dt; var gr = H * (0.07 + 0.015 * Math.sin(glowT * 1.7)), ga = 0.55 + 0.25 * Math.sin(glowT * 1.7);
-          var gg = ctx.createRadialGradient(glowPt[0], glowPt[1], 0, glowPt[0], glowPt[1], gr * 2.4);
-          gg.addColorStop(0, 'rgba(235,250,255,' + ga + ')'); gg.addColorStop(0.25, 'rgba(140,210,255,' + (ga * 0.55) + ')'); gg.addColorStop(1, 'rgba(80,150,255,0)');
-          ctx.fillStyle = gg; ctx.fillRect(glowPt[0] - gr * 2.4, glowPt[1] - gr * 2.4, gr * 4.8, gr * 4.8);
-        }
-        while (parts.length < 46) parts.push(spawnIn(parts.length % 3 === 2 ? 1 : 0));
-        for (var i = 0; i < parts.length; i++) {
-          var p = parts[i]; p.life += dt;
-          if (p.life > p.max || p.y < -10) { parts[i] = spawnIn(p.k); continue; }
-          p.x += (p.vx + Math.sin(p.life * 2 + p.ph) * 12) * dt * dpr; p.y += p.vy * dt * dpr;
-          var a = Math.sin(Math.PI * p.life / p.max) * (0.6 + 0.4 * Math.sin(p.life * 9 + p.ph)), r = p.s * dpr;
-          var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 4);
-          if (p.k) { g.addColorStop(0, 'rgba(220,245,255,' + (0.9 * a) + ')'); g.addColorStop(1, 'rgba(120,200,255,0)'); }
-          else { g.addColorStop(0, 'rgba(255,220,140,' + a + ')'); g.addColorStop(0.4, 'rgba(255,120,30,' + (0.6 * a) + ')'); g.addColorStop(1, 'rgba(255,60,0,0)'); }
-          ctx.fillStyle = g; ctx.fillRect(p.x - r * 4, p.y - r * 4, r * 8, r * 8);
-        }
-        ctx.restore();
+    /* the still picture (crop + dim + vignette) as a canvas, and a key that changes when it must be rebuilt */
+    still: function (W, H) { if (!ok || !src) return null; var c = compose(W, H); return { cv: c, key: cacheKey }; },
+    /* the moving part only — embers, frost motes, the staff's glow — drawn over a transparent canvas.
+       Particles are stamped from two small pre-drawn sprites instead of a new gradient each, every frame
+       (that was ~50 gradients per frame on a full-screen canvas, which wore the PX5's GPU down until a restart). */
+    overlay: function (ctx, W, H, dt) {
+      if (!this.animated()) return false;
+      var dpr = W / Math.max(1, window.innerWidth);
+      if (!sprites) sprites = [sprite('rgba(255,220,140,1)', 'rgba(255,120,30,.6)', 'rgba(255,60,0,0)'), sprite('rgba(220,245,255,.9)', 'rgba(170,225,255,.35)', 'rgba(120,200,255,0)')];
+      if (glowPt) {   // the staff's light breathes
+        glowT += dt; var gr = H * (0.07 + 0.015 * Math.sin(glowT * 1.7)) * 2.4, ga = 0.55 + 0.25 * Math.sin(glowT * 1.7);
+        ctx.globalAlpha = ga; ctx.drawImage(sprites[1], glowPt[0] - gr, glowPt[1] - gr, gr * 2, gr * 2);
       }
+      while (parts.length < 46) parts.push(spawnIn(parts.length % 3 === 2 ? 1 : 0));
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i]; p.life += dt;
+        if (p.life > p.max || p.y < -10) { parts[i] = spawnIn(p.k); continue; }
+        p.x += (p.vx + Math.sin(p.life * 2 + p.ph) * 12) * dt * dpr; p.y += p.vy * dt * dpr;
+        var a = Math.sin(Math.PI * p.life / p.max) * (0.6 + 0.4 * Math.sin(p.life * 9 + p.ph)), r = p.s * dpr * 4;
+        if (a <= 0.01) continue;
+        ctx.globalAlpha = Math.min(1, a); ctx.drawImage(sprites[p.k], p.x - r, p.y - r, r * 2, r * 2);
+      }
+      ctx.globalAlpha = 1;
       return true;
     },
     animated: function () { return ok && !!src && NC.S.colors.fx === 'embers' && NC.S.perf !== 'lite' && (NC.S.wall || {}).fx !== false; }

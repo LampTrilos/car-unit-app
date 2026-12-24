@@ -8,6 +8,18 @@
   for (var i = 0; i < 70; i++) stars.push([Math.random(), Math.random() * 0.55, Math.random() * 1.2 + 0.3, Math.random() * 6.28]);
   NC.bg = { speed: 0, init: function (c) { cv = c; ctx = cv.getContext('2d'); NC.frame(frame); NC.on('look', function () { dirty = true; }); NC.on('resize', function () { dirty = true; }); } };
 
+  /* Anything that doesn't move is shown as a plain image under the canvas (#bgStill), never as canvas content:
+     the PX5's GPU sometimes shows a canvas blank for a frame — the whole wallpaper flashed black. Now only the
+     moving bits (embers, a scrolling grid) live on the canvas. */
+  var stillKey = '', still = null, off = null;
+  function setStill(key, canvas) {
+    if (key === stillKey) return;
+    stillKey = key; still = still || document.getElementById('bgStill');
+    if (!still) return;
+    try { still.style.backgroundImage = 'url(' + canvas.toDataURL('image/jpeg', 0.92) + ')'; } catch (e) { }
+  }
+  function clearStill() { if (stillKey) { stillKey = ''; if (still) still.style.backgroundImage = ''; } }
+
   var twT = 0;
   function frame(dt) {
     var f = NC.fitCanvas(cv);
@@ -17,9 +29,28 @@
     if (!moving && !dirty) return;   // a still background is drawn once: repainting the full-screen canvas made old GPUs flicker
     if (moving) z = (z + dt * NC.bg.speed / 36) % 1;
     dirty = false;
-    var C = NC.col, k = NC.glowK();
 
-    if (NC.wall && NC.wall.draw(ctx, W, H, dt)) return;
+    var wst = NC.wall && NC.wall.still(W, H);
+    if (wst) {
+      setStill('w|' + wst.key, wst.cv);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+      NC.wall.overlay(ctx, W, H, dt);
+      return;
+    }
+    if (!moving) {   // still theme background: paint it once off-screen and show it as an image
+      off = off || document.createElement('canvas'); off.width = W; off.height = H;
+      var real = ctx; ctx = off.getContext('2d'); paint(); ctx = real;
+      setStill('t|' + W + 'x' + H + '|' + (stillN++), off);
+      ctx.clearRect(0, 0, W, H);
+      return;
+    }
+    clearStill();
+    paint();
+  }
+  var stillN = 0;
+
+  function paint() {
+    var C = NC.col, k = NC.glowK();
     if (NC.tex.is('leather')) {
       ctx.fillStyle = NC.tex.pattern(ctx, NC.tex.leather('#191817')); ctx.fillRect(0, 0, W, H);
       var lv = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
