@@ -85,7 +85,7 @@ public class MtcCar {
     /** CarManager.setParameters("key=value") — how MTC apps drive the radio tuner and switch audio sources. */
     void setParam(String kv) {
         IBinder s = svc;
-        remember("set", kv);
+        if (!kv.startsWith("ctl_radio_tune=")) remember("set", kv);   // tuning walks send hundreds of these
         if (s != null) {
             Parcel d = Parcel.obtain(), r = Parcel.obtain();
             try {
@@ -121,7 +121,7 @@ public class MtcCar {
 
     private void onStatus(String type, Bundle b) {
         if (type == null) return;
-        remember(type, b);
+        if (!"CarEvent".equals(type)) remember(type, b);   // screen touches flooded the log
         if ("KeyDown".equals(type) && b != null && "key".equals(b.getString("type"))) {
             app.keys.onKey(b.getInt("value", -1), "car");
             return;
@@ -136,7 +136,7 @@ public class MtcCar {
 
     private synchronized void remember(String type, String text) {
         log.addLast(type + ' ' + text);
-        while (log.size() > 40) log.removeFirst();
+        while (log.size() > 80) log.removeFirst();
     }
 
     private synchronized void remember(String type, Bundle b) {
@@ -146,7 +146,7 @@ public class MtcCar {
             sb.append(' ').append(k).append('=').append(v instanceof byte[] ? new String((byte[]) v, java.nio.charset.Charset.forName("ISO-8859-1")).trim() : String.valueOf(v));
         }
         log.addLast(sb.toString());
-        while (log.size() > 40) log.removeFirst();
+        while (log.size() > 80) log.removeFirst();
     }
 
     synchronized JSONArray logJson() {

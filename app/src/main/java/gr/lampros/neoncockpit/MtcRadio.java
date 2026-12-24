@@ -77,51 +77,89 @@ public class MtcRadio {
     private void param(String kv) { App.get().car.setParam(kv); }
     private static int hz(double mhz) { return (int) Math.round(mhz * 10) * 100000; }
 
-    /* ctl_radio_frequency takes Hz on this unit: the stock radio app reports freqmin=87500000 / freqstep=50000 and the
-       knob's reports are Hz too. (Trying other units only confused the tuner — the 718.95 / 1318.95 "frequencies".)
-       The stock radio service is alive and co-owns the tuner, so after a jump we check where the tuner reports it is
-       and, if it didn't land on the target, walk there with ctl_radio_tune (50 kHz per step) — the route the knob
-       proves works. */
+    /* Jumping straight to a frequency: on this unit ctl_radio_frequency=<Hz> leaves the tuner on junk (the stock app then
+       reports 718952704 / 1318952704). What does work is ctl_radio_tune (50 kHz per step — the knob's route), and the
+       stock radio app reports every move in Hz (com.microntek.radio.report freq=…). So:
+       - the first time a preset is used, a few other spellings of the jump are tried once each and checked against
+         the tuner's report; one that lands is kept (pref "jump"), otherwise "walk" is kept;
+       - without a working jump we walk: send tune up/down steps, re-reading the report between bursts;
+       - the frequency shown always follows the tuner's own reports, so it can't drift from what's playing. */
+    private static final String[] JUMP = {"khz", "10khz", "100khz", "mhz", "hz"};
     private volatile double lastReport; private volatile long lastReportAt, lastBadAt;
     private int fixSerial;
     private volatile long seekAt;
+    volatile boolean tuning;              // a jump or walk is under way (freq shows its target)
+    private volatile double tuneTarget;
 
-    /** Jump straight to a frequency. */
-    private void setFreq(final double mhz) {
-        param("ctl_radio_frequency=" + hz(mhz));
-        final long sent = System.currentTimeMillis();
+    private static String jumpValue(String fmt, double mhz) {
+        long t = Math.round(mhz * 10);   // 100 kHz units
+        switch (fmt) {
+            case "khz": return String.valueOf(t * 100);
+            case "10khz": return String.valueOf(t * 10);
+            case "100khz": return String.valueOf(t);
+            case "mhz": return String.format(Locale.US, "%.1f", mhz);
+            default: return String.valueOf(t * 100000);
+        }
+    }
+    private boolean fresh() { return lastReportAt > 0 && lastReportAt >= lastBadAt; }
+
+    /** Go to a frequency: the kept jump, the first-time jump test, or a walk. */
+    private void goTo(final double target) {
         final int serial = ++fixSerial;
-        holdUntil = Math.max(holdUntil, sent + 1500);
-        App.get().main.postDelayed(new Runnable() { @Override public void run() { check(mhz, sent, serial, 0); } }, 1200);
+        tuning = true; tuneTarget = target; freq = target;
+        String jump = sp.getString("jump", "");
+        if (jump.equals("walk") || (jump.isEmpty() && !fresh())) { walk(target, serial, 0); return; }
+        if (!jump.isEmpty()) { tryJump(target, jump, serial, -1); return; }
+        App.get().car.note("radio: testing how this tuner takes a direct frequency…");
+        tryJump(target, JUMP[0], serial, 0);
     }
 
-    /** Did the tuner land on the target? If not, step it there. */
-    private void check(final double target, final long sent, final int serial, final int round) {
+    /** Send one jump spelling, then see where the tuner reports it is. testIdx ≥ 0 while testing spellings. */
+    private void tryJump(final double target, final String fmt, final int serial, final int testIdx) {
+        param("ctl_radio_frequency=" + jumpValue(fmt, target));
+        final long sent = System.currentTimeMillis();
+        App.get().main.postDelayed(new Runnable() { @Override public void run() {
+            if (serial != fixSerial || !on) return;
+            boolean landed = lastReportAt >= sent && fresh() && Math.abs(lastReport - target) < 0.03;
+            if (landed) {
+                if (testIdx >= 0) { sp.edit().putString("jump", fmt).apply(); App.get().car.note("radio: direct tuning works as " + fmt + " — kept"); }
+                done(target); return;
+            }
+            String got = lastBadAt >= sent ? "junk" : lastReportAt >= sent ? String.valueOf(lastReport) : "no reply";
+            App.get().car.note("radio: jump as " + fmt + " → " + got);
+            if (testIdx >= 0 && testIdx + 1 < JUMP.length) { tryJump(target, JUMP[testIdx + 1], serial, testIdx + 1); return; }
+            if (testIdx >= 0) { sp.edit().putString("jump", "walk").apply(); App.get().car.note("radio: no direct tuning — walking from now on"); }
+            walk(target, serial, 0);
+        } }, 1200);
+    }
+
+    /** Step there with ctl_radio_tune, in bursts, re-reading the tuner's report between bursts. */
+    private void walk(final double target, final int serial, final int round) {
         if (serial != fixSerial || !on) return;
-        if (lastBadAt >= sent && lastReportAt < lastBadAt) {             // garbage back from the tuner: say it once more
-            App.get().car.note("radio: tuner reported junk after " + target + ", re-sending");
-            if (round < 1) { param("ctl_radio_frequency=" + hz(target)); final long s2 = System.currentTimeMillis();
-                App.get().main.postDelayed(new Runnable() { @Override public void run() { check(target, s2, serial, round + 1); } }, 900); }
+        if (!fresh()) {
+            // the tuner is on junk (or never reported): one step makes it say where it really is
+            if (round > 2) { App.get().car.note("radio: tuner won't report a frequency, giving up"); done(target); return; }
+            param("ctl_radio_tune=down");
+            App.get().main.postDelayed(new Runnable() { @Override public void run() { walk(target, serial, round + 1); } }, 500);
             return;
         }
-        if (lastReportAt == 0) return;                                   // the tuner never reports here: nothing to check against
-        if (Math.abs(lastReport - target) < 0.03) return;                // landed
-        if (round >= 2) { App.get().car.note("radio: gave up on " + target + ", tuner at " + lastReport); return; }
         final int steps = (int) Math.round((target - lastReport) / 0.05);
-        App.get().car.note("radio: tuner at " + lastReport + " not " + target + ", stepping " + steps);
+        if (steps == 0) { done(target); return; }
+        if (round > 40) { App.get().car.note("radio: walk to " + target + " stopped at " + lastReport); done(lastReport); return; }
+        if (round == 0) App.get().car.note("radio: walking " + lastReport + " → " + target + " (" + steps + " steps)");
         final String cmd = steps > 0 ? "ctl_radio_tune=up" : "ctl_radio_tune=down";
-        final int n = Math.min(Math.abs(steps), 420);
-        holdUntil = System.currentTimeMillis() + n * 45L + 1500;
+        final int n = Math.min(Math.abs(steps), 25);
         App.get().main.post(new Runnable() {
             int left = n;
             @Override public void run() {
                 if (serial != fixSerial || !on) return;
-                if (left-- > 0) { param(cmd); App.get().main.postDelayed(this, 40); return; }
-                final long s2 = System.currentTimeMillis();
-                App.get().main.postDelayed(new Runnable() { @Override public void run() { check(target, s2, serial, round + 1); } }, 900);
+                if (left-- > 0) { param(cmd); App.get().main.postDelayed(this, 30); return; }
+                App.get().main.postDelayed(new Runnable() { @Override public void run() { walk(target, serial, Math.max(round, 0) + 1); } }, 250);
             }
         });
     }
+
+    private void done(double f) { tuning = false; freq = f; holdUntil = System.currentTimeMillis() + 300; save(); }
 
     /** A frequency report from the tuner (stock app broadcast or car service), raw value as sent. */
     private void tunerSays(int raw) {
@@ -130,6 +168,9 @@ public class MtcRadio {
         if (f > 0) { lastReport = f; lastReportAt = System.currentTimeMillis(); }
         else if (raw != 0) lastBadAt = System.currentTimeMillis();
     }
+
+    /** Forget the jump test result (diagnostics button). */
+    void resetJump() { sp.edit().remove("jump").apply(); App.get().car.note("radio: jump test reset — runs on the next preset"); }
 
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() {
         @Override public void onAudioFocusChange(int change) {
@@ -145,11 +186,12 @@ public class MtcRadio {
         param("av_channel_enter=fm");
         param("ctl_radio_rds=1");
         param("ctl_radio_st=1");
-        setFreq(freq);
-        ownFm = true; on = true; ts = System.currentTimeMillis(); holdUntil = ts + 2500;
-        // if the stock radio service was alive it reacts to losing focus by leaving fm — re-assert once it has
+        ownFm = true; on = true; ts = System.currentTimeMillis();
+        // the tuner resumes its own last frequency, and the display follows its reports — no jump here
+        // (a jump at power-on is what showed "79 MHz"). If the stock radio service reacts to losing focus by leaving
+        // fm, re-assert once it has.
         App.get().main.postDelayed(new Runnable() {
-            @Override public void run() { if (ownFm) { param("av_channel_enter=fm"); setFreq(freq); } }
+            @Override public void run() { if (ownFm) param("av_channel_enter=fm"); }
         }, 800);
     }
 
@@ -164,13 +206,14 @@ public class MtcRadio {
         if (mhz < 87.5 || mhz > 108) return;
         mhz = Math.round(mhz * 10) / 10.0;
         if (Math.abs(mhz - freq) > 0.05) { ps = ""; rt = ""; }
-        freq = mhz; save(); holdUntil = System.currentTimeMillis() + 1500;
-        if (!on) powerOn(); else setFreq(mhz);
+        final double target = mhz;
+        if (!on) { powerOn(); App.get().main.postDelayed(new Runnable() { @Override public void run() { goTo(target); } }, 1200); freq = target; }
+        else goTo(target);
     }
 
     void seek(boolean up) {
         if (!on) powerOn();
-        seeking = true; seekAt = System.currentTimeMillis(); ps = ""; rt = ""; fixSerial++;
+        seeking = true; seekAt = System.currentTimeMillis(); ps = ""; rt = ""; fixSerial++; tuning = false;
         param(up ? "ctl_radio_seek=up" : "ctl_radio_seek=down");
     }
 
@@ -179,7 +222,7 @@ public class MtcRadio {
         if (!on) return;
         double f = Math.round((freq + (up ? 0.1 : -0.1)) * 10) / 10.0;
         if (f > 108) f = 87.5; if (f < 87.5) f = 108;
-        freq = f; ps = ""; rt = ""; holdUntil = System.currentTimeMillis() + 1200; fixSerial++;
+        freq = f; ps = ""; rt = ""; holdUntil = System.currentTimeMillis() + 500; fixSerial++; tuning = false;
         String cmd = up ? "ctl_radio_tune=up" : "ctl_radio_tune=down";
         param(cmd); param(cmd);
         save();
@@ -197,6 +240,7 @@ public class MtcRadio {
             case "off": powerOff(); break;
             case "toggle": if (on) powerOff(); else powerOn(); break;
             case "release": releaseForMedia(); break;
+            case "jumpreset": resetJump(); break;
             case "open": Util.launch(ctx, pkg); break;   // the stock app, only when asked explicitly
             default: break;
         }
@@ -236,7 +280,7 @@ public class MtcRadio {
                 tunerSays(b.getInt("value", 0));
                 double f = decode(lastRaw);
                 if (f > 0) on = true;
-                if (f > 0 && (seeking || System.currentTimeMillis() > holdUntil)) {
+                if (f > 0 && !tuning && (seeking || System.currentTimeMillis() > holdUntil)) {
                     if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; }
                     freq = f;
                     if (!seeking) save();
@@ -273,13 +317,13 @@ public class MtcRadio {
             } else if ("content".equals(type)) {
                 int raw = i.getIntExtra("freq", 0); tunerSays(raw);
                 double f = decode(raw);
-                if (f > 0) { on = true; if (seeking || System.currentTimeMillis() > holdUntil) { if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; } freq = f; save(); } }
+                if (f > 0) { on = true; if (!tuning && (seeking || System.currentTimeMillis() > holdUntil)) { if (Math.abs(f - freq) > 0.05) { ps = ""; rt = ""; } freq = f; save(); } }
                 channel = i.getIntExtra("channel", channel);
             }
             takeRds(i.getExtras());
         } else if ("radio".equals(type)) {               // canbus mirror
             double f = decode(i.getIntExtra("fre", 0));
-            if (f > 0 && (seeking || System.currentTimeMillis() > holdUntil)) freq = f;
+            if (f > 0 && !tuning && (seeking || System.currentTimeMillis() > holdUntil)) freq = f;
         }
         ts = System.currentTimeMillis();
     }
@@ -343,10 +387,16 @@ public class MtcRadio {
         checkSource();
         long now = System.currentTimeMillis();   // this firmware sends no seek_end: a seek is over once the reports go quiet
         if (seeking && now - seekAt > 1500 && now - lastReportAt > 2500) { seeking = false; save(); }
+        // the display follows the tuner: whatever it last reported is what's playing
+        if (on && !tuning && !seeking && now > holdUntil && fresh() && Math.abs(lastReport - freq) > 0.03) {
+            if (Math.abs(lastReport - freq) > 0.05) { ps = ""; rt = ""; }
+            freq = lastReport; save();
+        }
         try {
             JSONObject o = new JSONObject();
             o.put("ok", ok).put("on", on).put("band", "FM").put("ch", channel).put("ts", ts).put("ps", ps).put("rt", rt)
-             .put("st", stereo).put("seeking", seeking).put("native", true).put("raw", lastRaw);
+             .put("st", stereo).put("seeking", seeking).put("tuning", tuning).put("native", true).put("raw", lastRaw)
+             .put("jump", sp.getString("jump", ""));
             if (freq > 0) o.put("freq", freq);
             return o.toString();
         } catch (Exception e) { return "{}"; }

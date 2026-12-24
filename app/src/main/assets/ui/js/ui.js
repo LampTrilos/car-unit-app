@@ -484,7 +484,8 @@
     if (NC.topStripOn !== show) { NC.topStripOn = show; el.classList.toggle('hidden', !show); NC.emit('frame'); }
     if (!show) { stripKey = ''; return; }
     var pre = null; NC.S.radio.presets.forEach(function (p) { if (p.f && r.freq && Math.abs(parseFloat(String(p.f).replace(',', '.')) - r.freq) < 0.05) pre = p; });
-    var ps = r.ps || (pre && pre.n) || (r.freq ? r.freq.toFixed(1) + ' FM' : 'FM'), rt = r.rt || (r.freq ? r.freq.toFixed(1) + ' MHz' : '');
+    var rps = r.ps && !/^preset[\s_-]*\d+$/i.test(r.ps) ? r.ps : '';
+    var ps = (pre && pre.n) || rps || (r.freq ? r.freq.toFixed(1) + ' FM' : 'FM'), rt = r.rt || (r.freq ? r.freq.toFixed(1) + ' MHz' : '');
     var key = radioOn + '|' + navOn + '|' + ps + '|' + rt + '|' + n.text + '|' + n.sub + '|' + n.iconV;
     if (key === stripKey) return; stripKey = key;
     el.classList.toggle('both', radioOn && navOn);

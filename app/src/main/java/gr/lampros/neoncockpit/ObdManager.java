@@ -387,7 +387,7 @@ public class ObdManager {
         if (!dir.exists()) dir.mkdirs();
         return dir;
     }
-    private static boolean copy(File a, File b) {
+    static boolean copy(File a, File b) {
         try (java.io.FileInputStream i = new java.io.FileInputStream(a); java.io.FileOutputStream o = new java.io.FileOutputStream(b)) {
             byte[] buf = new byte[8192]; int n; while ((n = i.read(buf)) > 0) o.write(buf, 0, n); return true;
         } catch (Exception e) { return false; }

@@ -263,12 +263,24 @@
     if (a === 'introPreview') { NC.overlay.close(); NC.intro.play(null, function () { NC.settings.open('intro'); }); return; }
     if (a === 'pickWall') { if (NC.call('pickWallpaper') == null) NC.toast('palette', 'Only on the head unit', 'Picking a picture works in the Android app', 'a'); }
     if (a === 'radioDiag') {
-      var dg = NC.callJ('radioDiag') || {}, lines = (dg.radio || []).concat(['— car service —']).concat(dg.carLog || []);
+      var dg = NC.callJ('radioDiag') || {}, lines = ['— launcher & car service —'].concat(dg.carLog || []).concat(['— stock radio reports —']).concat(dg.radio || []);
+      var rs = NC.st.radio || {}, how = rs.jump === 'walk' ? 'stepping (no direct tuning)' : rs.jump ? 'direct (' + rs.jump + ')' : 'not tested yet — runs on the first preset';
       var m = $('#modal'), b = $('#modalBox');
-      b.innerHTML = '<h3>RADIO DIAGNOSTICS</h3><p class="note" style="font-size:1.5rem;margin-bottom:1rem">Car service: ' + (dg.car ? 'connected' : 'not available') + ' · active source: <b>' + NC.esc(dg.av || '?') + '</b><br>Tune the radio, then press REFRESH. Screenshot this list if the station name doesn\'t show.</p>' +
+      b.innerHTML = '<h3>RADIO DIAGNOSTICS</h3><p class="note" style="font-size:1.5rem;margin-bottom:1rem">Car service: ' + (dg.car ? 'connected' : 'not available') + ' · active source: <b>' + NC.esc(dg.av || '?') + '</b> · preset tuning: <b>' + how + '</b><br>Tune the radio, then press REFRESH. Screenshot this list if the station name doesn\'t show.</p>' +
         '<pre style="font-size:1.25rem;white-space:pre-wrap;max-height:50vh;overflow:auto;background:rgba(0,0,0,.4);padding:1rem;border-radius:1rem">' + NC.esc(lines.join('\n') || '(nothing received yet)') + '</pre>' +
-        '<div class="modal-btns"><button class="btn-neon" data-x="r">REFRESH</button><button class="btn-neon solid" data-x="c">CLOSE</button></div>';
-      m.classList.remove('hidden'); b.onclick = function (e) { var x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'r') act('radioDiag'); else m.classList.add('hidden'); };
+        '<div class="modal-btns"><button class="btn-neon" data-x="e">EXPORT RADIO APP</button><button class="btn-neon" data-x="t">RE-TEST TUNING</button><button class="btn-neon" data-x="r">REFRESH</button><button class="btn-neon solid" data-x="c">CLOSE</button></div>';
+      m.classList.remove('hidden'); b.onclick = function (e) {
+        var x = e.target.closest('[data-x]'); if (!x) return; var k = x.dataset.x;
+        if (k === 'r') act('radioDiag');
+        else if (k === 't') { NC.call('radioCmd', 'jumpreset'); NC.toast('radio', 'Tuning test reset', 'Press a preset to run it — it takes a few seconds', 'p'); setTimeout(function () { act('radioDiag'); }, 300); }
+        else if (k === 'e') {
+          var r = NC.call('radioExport');
+          if (r === 'ask') NC.toast('info', 'Allow storage', 'Then press EXPORT again', 'a');
+          else if (r) NC.toast('ok', 'Exported to Download/DarthLauncher', r.split('\n').map(function (p) { return p.split('/').pop(); }).join(', '), 'ok', { ms: 7000 });
+          else NC.toast('warn', 'Export failed', 'Couldn\'t copy the radio app', 'd');
+        }
+        else m.classList.add('hidden');
+      };
       return;
     }
     if (a === 'permMic') NC.call('perm', 'mic');

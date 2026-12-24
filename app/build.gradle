@@ -14,11 +14,23 @@ android {
         versionName '1.0'
     }
 
+    // One shared key (app/darth.keystore) for every build — on your PC, in Android Studio or built elsewhere —
+    // so any new APK installs over the old one and keeps its settings.
+    signingConfigs {
+        shared {
+            storeFile file('darth.keystore')
+            storePassword 'darthlauncher'
+            keyAlias 'darth'
+            keyPassword 'darthlauncher'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
         release {
             minifyEnabled false
-            // Sideloaded onto the head unit: sign release builds with the debug key unless you add your own.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.shared
         }
     }
     compileOptions {

@@ -96,7 +96,9 @@
       el.classList.toggle('r-off', !on);
       q(el, '.rF').textContent = f ? f.toFixed(1) : '--.-';
       var pre = null; NC.S.radio.presets.forEach(function (p) { if (p.f && f && Math.abs(parseFloat(p.f) - f) < 0.05) pre = p; });
-      q(el, '.rN').textContent = r.ps || (pre && pre.n) || (r.ch ? 'Preset ' + r.ch : on ? 'FM' : 'Radio is off');
+      // your own preset name wins; the firmware's placeholder "Preset-6" style names are not a station name
+      var rps = r.ps && !/^preset[\s_-]*\d+$/i.test(r.ps) ? r.ps : '';
+      q(el, '.rN').textContent = r.tuning ? 'Tuning…' : (pre && pre.n) || rps || (on ? 'FM' : 'Radio is off');
       q(el, '.rP').classList.toggle('on', on);   // power button lit while the radio plays
       var chip = q(el, '#rChip'); chip.textContent = on && r.seeking ? 'SEEKING' : on ? (r.st ? 'STEREO' : 'ON AIR') : 'OFF'; chip.className = 'chip ' + (on && r.seeking ? 'busy' : on ? 'live' : '');
       var key = f + '|' + NC.S.radio.presets.map(function (p) { return p.f; }).join(',') + '|' + NC.scale;

@@ -114,6 +114,27 @@ public class Bridge {
         try { return app.car.info().put("radio", app.radio.logJson()).put("carLog", app.car.logJson()).toString(); } catch (Exception e) { return "{}"; }
     }
 
+    /** Copy the stock radio app's APK to Download/DarthLauncher, so its tuning commands can be read off it. */
+    @JavascriptInterface public String radioExport() {
+        try {
+            if (Build.VERSION.SDK_INT < 29 && !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) { perm("storage"); return "ask"; }
+            java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "DarthLauncher");
+            if (!dir.exists() && !dir.mkdirs()) return "";
+            String out = "";
+            for (String p : new String[]{"com.microntek.radio", "android.microntek.service", "android.microntek.carservice"}) {
+                try {
+                    android.content.pm.ApplicationInfo ai = app.getPackageManager().getApplicationInfo(p, 0);
+                    java.io.File to = new java.io.File(dir, p + ".apk");
+                    if (ObdManager.copy(new java.io.File(ai.sourceDir), to)) {
+                        try { android.media.MediaScannerConnection.scanFile(app, new String[]{to.getAbsolutePath()}, null, null); } catch (Exception ignored) { }
+                        out += (out.isEmpty() ? "" : "\n") + to.getAbsolutePath();
+                    }
+                } catch (Exception ignored) { }
+            }
+            return out;
+        } catch (Exception e) { return ""; }
+    }
+
     /* ---------------- bluetooth phone ---------------- */
     @JavascriptInterface public String bt() { return app.bt.stateJson(); }
     @JavascriptInterface public String btHistory() { return app.bt.historyJson(); }
