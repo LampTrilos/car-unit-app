@@ -679,3 +679,37 @@ body.has-wall .ib:not(.big){background:rgba(0,0,0,.3)}
 /* still background image under the (now mostly transparent) background canvas */
 #bgStill{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;background:#000 no-repeat 0 0/100% 100%}
 #frameStill{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none;background:no-repeat 0 0/100% 100%}
+
+/* clock page: date 25% bigger */
+.dp-clock .clk-d{font-size:4.88rem;line-height:1.1}
+
+/* RDS 20% bigger; long radio text may take a second line */
+.ts-ps{font-size:2.4rem;line-height:1.15}
+.ts-rt{font-size:2.04rem;line-height:1.15}
+#topStrip.both .ts-ps{font-size:2.04rem}#topStrip.both .ts-rt{font-size:1.56rem}
+.ts-rt.two{white-space:normal;max-height:2.35em}
+.ts-rt.two span{display:block}
+
+/* now playing: cover on top, song and artist under it across the full width; swipe left/right = next/previous */
+.pn-nowplaying .np-top{display:block;text-align:center}
+.pn-nowplaying .np-art{width:14rem;height:14rem;margin:0 auto 1rem}
+.pn-nowplaying .np-t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-height:2.35em}
+.pn-nowplaying .prog{margin-top:.8rem}
+.np-ctl .ib.hit{background:rgb(var(--p));color:rgb(var(--bg))}
+/* folder list open: it takes the whole panel */
+.pn.browsing>*{display:none!important}
+.pn.browsing>.np-browse{display:-webkit-box!important;display:flex!important;margin:0}
+
+/* fast calls: ten big names, 2 × 5 */
+.bt-fast{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(5.6rem,1fr);grid-gap:.7rem}
+.fc{min-width:0;padding:0 .6rem;border-radius:1.2rem;background:rgba(var(--ok),.10);border:1px solid rgba(var(--ok),.4);text-align:center;overflow:hidden}
+.fc span{display:block;font-size:2.2rem;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc:active{background:rgba(var(--ok),.35)}
+.fc.empty{background:transparent;border:1px dashed rgba(var(--tx),.2)}
+.fc.empty span{font-size:2.8rem;color:rgba(var(--tx),.35)}
+body.has-wall .fc:not(.empty){background:rgba(0,0,0,.35)}
+.bt-fast.scrolly{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.ts-radio.multi{padding:.15rem .4rem;margin:0}
+.ts-radio.multi .ts-ps{line-height:1.05}
+.ts-radio.multi .ts-rt{line-height:1.05;margin-top:0;max-height:2.15em}
+.ts-radio.multi .ts-rt.three{max-height:3.2em}

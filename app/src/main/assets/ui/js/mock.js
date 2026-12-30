@@ -107,7 +107,7 @@
     obdDtc: function () { setTimeout(function () { window.NC_onNative('dtc', JSON.stringify({ ok: true, stored: dtcs, pending: ['P0300'] })); }, 900); return '1'; },
     browse: function (pkg, id) {
       setTimeout(function () {
-        var root = !id, items = root ? [{ id: 'f:Music', t: 'Music', dir: true, s: '412 tracks' }, { id: 'f:Rock', t: 'Rock Classics', dir: true, s: '96 tracks' }, { id: 'f:Greek', t: 'Ελληνικά', dir: true, s: '133 tracks' }, { id: 'p:fav', t: 'Favourites', dir: true, s: 'Playlist' }]
+        var root = !id || id === 'root', items = root ? [{ id: 'r:all', t: 'All Songs', dir: true }, { id: 'r:hier', t: 'Folders Hierarchy', dir: true }, { id: 'r:folders', t: 'Folders', dir: true }, { id: 'r:pl', t: 'Playlists', dir: true }] : id === 'r:folders' ? [{ id: 'f:Music', t: 'Music', dir: true, s: '412 tracks' }, { id: 'f:Rock', t: 'Rock Classics', dir: true, s: '96 tracks' }, { id: 'f:Greek', t: 'Ελληνικά', dir: true, s: '133 tracks' }, { id: 'p:fav', t: 'Favourites', dir: true, s: 'Playlist' }]
           : [{ id: 't1', t: 'Rasputin', s: 'Boney M.', play: true }, { id: 't2', t: 'Ma Baker', s: 'Boney M.', play: true }, { id: 't3', t: 'Sunny', s: 'Boney M.', play: true }, { id: 'f:sub', t: 'Live 1978', dir: true, s: '12 tracks' }];
         window.NC_onNative('browse', JSON.stringify({ pkg: pkg, id: id || 'root', root: root, items: items }));
       }, 250); return '1';

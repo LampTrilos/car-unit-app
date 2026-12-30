@@ -40,7 +40,7 @@
     }
     function topSlot(d) {   // room for the strip above the dial
       if (!NC.topStripOn) return false;
-      var x0 = g.bW + gB - d, x1 = g.bW + g.bFl + gB - d;
+      var x0 = g.tsW + gB - d, x1 = g.tsW + g.bFl + gB - d;
       c.beginPath(); c.moveTo(cx - x0, cy); c.lineTo(cx - x1, -4); c.lineTo(cx + x1, -4); c.lineTo(cx + x0, cy); c.closePath(); return true;
     }
     function erase(shrink) {

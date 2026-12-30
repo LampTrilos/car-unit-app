@@ -124,6 +124,9 @@
       presets: [{ f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' },
         { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }, { f: '', n: '' }]
     },
+    /* fast calls: ten one-tap contacts in the Bluetooth panel */
+    fast: [{ n: '', num: '' }, { n: '', num: '' }, { n: '', num: '' }, { n: '', num: '' }, { n: '', num: '' },
+      { n: '', num: '' }, { n: '', num: '' }, { n: '', num: '' }, { n: '', num: '' }, { n: '', num: '' }],
     /* steering-wheel keys (com.microntek.irkeyDown codes) → action, routed by the Java service */
     keys: { on: true, map: { '3': 'playpause', '46': 'next', '45': 'prev', '300': 'next', '299': 'prev', '276': 'next', '278': 'prev' }, skipWhenRadio: true },
     shortcuts: [
@@ -206,8 +209,9 @@
     g.bCut = g.bOut + gapB;
     // strip above the dial (radio RDS / navigation): a mirror image of the cradle below it
     g.tsTop = g.pTop; g.tsInner = g.cy - g.bIn - g.bGap;                          // flat-bottomed content area above the ring
-    g.tsBot = g.cy - Math.sqrt(Math.max(0, g.bIn * g.bIn - g.bW * g.bW));         // where its outer edges meet the ring
-    g.tsHW = g.bW + g.bFl;
+    g.tsW = Math.min(g.bW * 1.1, g.bIn - gapB);                                  // 10% wider than the cradle, for the RDS text
+    g.tsBot = g.cy - Math.sqrt(Math.max(0, g.bIn * g.bIn - g.tsW * g.tsW));         // where its outer edges meet the ring
+    g.tsHW = g.tsW + g.bFl;
     g.arcA = 56;
     // strip above the dial (radio RDS / navigation), shown only when there is something to show
     g.pInner = g.Rd * 0.42;           // how far the half tucks under the dial (from centre)

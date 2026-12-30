@@ -50,10 +50,14 @@
   /* generic drag tracker: axis 'x' | 'y'; calls move(d) and end(d, v) */
   function drag(el, axis, h) {
     var s = null, lock = null, last, lastT, vel = 0;
-    var sc = null;
-    function down(e) { if (e.button > 0) return; s = pt(e); last = s; lastT = Date.now(); lock = null; vel = 0; sc = e.target.closest ? e.target.closest('.scrolly') : null; if (sc && !el.contains(sc)) sc = null; }
+    var sc = null, low = false;
+    function down(e) { if (e.button > 0) return; s = pt(e); last = s; lastT = Date.now(); lock = null; vel = 0; sc = e.target.closest ? e.target.closest('.scrolly') : null; if (sc && !el.contains(sc)) sc = null;
+      // .lowswipe lists: a swipe that starts in the lower third belongs to the panel, not to the list
+      low = false; if (sc && axis === 'y' && sc.classList.contains('lowswipe')) { var r = sc.getBoundingClientRect(); if (s.y > r.bottom - r.height / 3) { sc = null; low = true; } }
+    }
     function move(e) {
       if (!s) return; var p = pt(e), dx = p.x - s.x, dy = p.y - s.y;
+      if (low && !lock && Math.abs(dy) >= Math.abs(dx) && e.cancelable) e.preventDefault();   // before the browser starts scrolling the list
       if (!lock && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
         lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
         // inside a list that can still scroll this way: leave the gesture to the list
@@ -104,7 +108,7 @@
     var X = function (x) { return (W2 + x).toFixed(1); }, Y = function (y) { return (y - g.tsTop).toFixed(1); };   // centre-relative → strip coords
     var yRing = function (x) { return g.cy - Math.sqrt(Math.max(0, rI * rI - x * x)); };
     var d = 'M' + X(-W2 + rc) + ' ' + Y(g.tsTop) + ' L' + X(W2 - rc) + ' ' + Y(g.tsTop) + ' Q' + X(W2) + ' ' + Y(g.tsTop) + ' ' + X(W2) + ' ' + Y(g.tsTop + rc) +
-      ' L' + X(g.bW) + ' ' + Y(yRing(g.bW)) + ' A' + rI + ' ' + rI + ' 0 0 0 ' + X(-g.bW) + ' ' + Y(yRing(g.bW)) +
+      ' L' + X(g.tsW) + ' ' + Y(yRing(g.tsW)) + ' A' + rI + ' ' + rI + ' 0 0 0 ' + X(-g.tsW) + ' ' + Y(yRing(g.tsW)) +
       ' L' + X(-W2) + ' ' + Y(g.tsTop + rc) + ' Q' + X(-W2) + ' ' + Y(g.tsTop) + ' ' + X(-W2 + rc) + ' ' + Y(g.tsTop) + ' Z';
     var svg = $('.ts-bg', ts); svg.setAttribute('width', W2 * 2); svg.setAttribute('height', Hs); $('path', svg).setAttribute('d', d);
     $('.ts-in', ts).style.height = (g.tsInner - g.tsTop) + 'px';
@@ -268,14 +272,39 @@
   };
 
   /* ================= phone (Microntek BT module) ================= */
-  var padNum = '', book = null;
+  var padNum = '', book = null, pick = null;   // pick: fast-call slot waiting for a contact
+  NC.fast = {
+    set: function (i, name, num) { NC.S.fast[i] = { n: name || '', num: num || '' }; NC.save(); tick(true); },
+    tap: function (i) {
+      var f = NC.S.fast[i], bt = NC.st.bt || {};
+      if (!f || !f.num) { NC.fast.pick(i); return; }
+      if (bt.ok === false || !(bt.state >= 1)) { NC.toast('call', 'No phone connected', 'Connect your phone over Bluetooth first', 'a'); return; }
+      NC.phone.call(f.num, f.n);
+    },
+    pick: function (i) { NC.phone.open('book'); pick = i; $('#phoneTitle').textContent = 'FAST CALL ' + (i + 1); },
+    add: function (name, num) {
+      if (!num) return;
+      var F = NC.S.fast, i, key = function (n) { return String(n).replace(/\D/g, '').slice(-10); };
+      for (i = 0; i < 10; i++) if (F[i] && F[i].num && key(F[i].num) === key(num)) { NC.toast('star', 'Already a fast call', name || num, 'p'); return; }
+      for (i = 0; i < 10; i++) if (!F[i] || !F[i].num) { NC.fast.set(i, name, num); NC.toast('star', 'Fast call ' + (i + 1) + ' saved', name || num, 'ok'); return; }
+      NC.toast('star', 'Fast calls are full', 'Hold one in the FAST tab to replace it', 'a');
+    },
+    edit: function (i) {
+      var f = NC.S.fast[i]; if (!f || !f.num) { NC.fast.pick(i); return; }
+      var m = $('#modal'), b = $('#modalBox');
+      b.innerHTML = '<h3>' + NC.esc(f.n || f.num) + '</h3><p style="font-size:1.7rem;color:rgba(var(--tx),.75)">Fast call ' + (i + 1) + ' · ' + NC.esc(f.num) + '</p><div class="modal-btns"><button class="btn-neon" data-x="0">CANCEL</button><button class="btn-neon warn" data-x="del">REMOVE</button><button class="btn-neon" data-x="new">REPLACE</button></div>';
+      m.classList.remove('hidden');
+      b.onclick = function (e) { var x = e.target.closest('[data-x]'); if (!x) return; m.classList.add('hidden'); if (x.dataset.x === 'del') NC.fast.set(i, '', ''); else if (x.dataset.x === 'new') NC.fast.pick(i); };
+    }
+  };
+  function picked(name, num) { var i = pick; pick = null; NC.overlay.close(); NC.fast.set(i, name, num); NC.toast('star', 'Fast call ' + (i + 1) + ' saved', name || num, 'ok'); }
   NC.phone = {
     call: function (num, name) {
       if (!num) return;
       var cancelled = false;
       NC.toast('call', 'Calling ' + (name || num), 'in 2 seconds', 'ok', { btn: 'CANCEL', ms: 2200, onClose: function (c) { if (c) cancelled = true; else if (!cancelled) NC.call('btDial', num); } });
     },
-    open: function (tab) { NC.overlay.open('ovPhone'); phoneTab(tab || 'pad'); }
+    open: function (tab) { pick = null; $('#phoneTitle').textContent = 'PHONE'; NC.overlay.open('ovPhone'); phoneTab(tab || 'pad'); }
   };
   function phoneTab(tab) {
     $$('#phoneSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === tab); });
@@ -286,7 +315,7 @@
         '<div class="row-c pad-act"><button class="ib" data-k="del">⌫</button><button class="ib big green" data-k="call">' + NC.svg('call') + '</button><button class="ib" data-k="clr">C</button></div></div>';
     } else {
       body.innerHTML = '<div class="book"><div class="row-b" style="margin-bottom:1rem"><input class="search bookQ" style="margin:0" placeholder="Search contacts…"><button class="btn-neon sm" data-k="sync" style="margin-left:1rem">SYNC FROM PHONE</button></div><div class="book-list"></div></div>';
-      if (!book) book = NC.callJ('btBook') || [];
+      if (!book || !book.length) book = NC.callJ('btBook') || [];
       var draw = function (qq) {
         qq = (qq || '').toLowerCase();
         $('.book-list', body).innerHTML = book.filter(function (c) { return !qq || c.name.toLowerCase().indexOf(qq) >= 0 || c.num.indexOf(qq) >= 0; }).slice(0, 200).map(function (c) {
@@ -297,13 +326,16 @@
     }
   }
   function phoneSetup() {
+    NC.longPress($('#phoneBody'), '.call', function (c) { if (pick != null) return; c._long = true; NC.fast.add(c.dataset.name, c.dataset.num); });
     $('#phoneSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) phoneTab(b.dataset.p); });
     $('#phoneBody').addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'), c = e.target.closest('.call');
+      if (c && c._long) { c._long = false; return; }
+      if (c && pick != null) { picked(c.dataset.name, c.dataset.num); return; }
       if (c) { NC.overlay.close(); NC.phone.call(c.dataset.num, c.dataset.name); return; }
       if (!b) return; var k = b.dataset.k;
       if (k === 'sync') { NC.call('btCmd', 'sync'); book = null; NC.toast('contacts', 'Syncing phonebook', 'Accept the request on your phone if it asks; names appear when it finishes', 'p', { ms: 6000 }); setTimeout(function () { book = null; if (!$('#ovPhone').classList.contains('hidden')) phoneTab('book'); }, 15000); return; }
-      if (k === 'del') padNum = padNum.slice(0, -1); else if (k === 'clr') padNum = ''; else if (k === 'call') { if (padNum) { NC.call('btDial', padNum); NC.overlay.close(); } return; } else if (padNum.length < 18) padNum += k;
+      if (k === 'del') padNum = padNum.slice(0, -1); else if (k === 'clr') padNum = ''; else if (k === 'call') { if (padNum && pick != null) { picked('', padNum); padNum = ''; return; } if (padNum) { NC.call('btDial', padNum); NC.overlay.close(); } return; } else if (padNum.length < 18) padNum += k;
       $('.pad-num').innerHTML = padNum || '&nbsp;';
     });
   }
@@ -496,7 +528,13 @@
       var box = $('.ts-rt', el), sp = box.firstChild; sp.textContent = rt;
       // 10% wider than its content, within the strip
       rb.style.width = Math.min(rb.offsetWidth * 1.1, $('.ts-in', el).clientWidth - 4) + 'px';
-      box.classList.remove('scroll'); if (sp.offsetWidth > box.clientWidth) { box.classList.add('scroll'); sp.style.setProperty('--mq', (box.clientWidth - sp.offsetWidth) + 'px'); }
+      // long radio text: a second (then a third) line when the strip has it to itself; it only scrolls if that isn't enough
+      box.classList.remove('scroll', 'two', 'three'); rb.classList.remove('multi');
+      if (!navOn && sp.offsetWidth > box.clientWidth) {
+        rb.classList.add('multi'); box.classList.add('two');
+        if (sp.offsetHeight > box.clientHeight + 2) { box.classList.add('three'); if (sp.offsetHeight > box.clientHeight + 2) { box.classList.remove('two', 'three'); rb.classList.remove('multi'); } }
+      }
+      if (!box.classList.contains('two') && sp.offsetWidth > box.clientWidth) { box.classList.add('scroll'); sp.style.setProperty('--mq', (box.clientWidth - sp.offsetWidth) + 'px'); }
     }
     if (navOn) {
       $('.ts-road', el).textContent = n.text || n.title || '';

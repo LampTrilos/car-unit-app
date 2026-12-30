@@ -15,6 +15,7 @@
   I.callIn = 'M20 5.4 18.6 4 7 15.6V9H5v10h10v-2H8.4z';
   I.callMiss = 'M19.6 7.4 12 15 5.6 8.6V13H4V6h7v1.6H6.4L12 13.2l6.2-6.2z';
   I.hang = 'M12 9c-1.6 0-3.2.3-4.6.7v3.1a1 1 0 0 1-.6.9 11.5 11.5 0 0 0-2.7 1.9 1 1 0 0 1-1.4 0L.3 13.2a1 1 0 0 1 0-1.4A17 17 0 0 1 12 7a17 17 0 0 1 11.7 4.8 1 1 0 0 1 0 1.4l-2.4 2.4a1 1 0 0 1-1.4 0 11.5 11.5 0 0 0-2.7-1.9 1 1 0 0 1-.6-.9V9.7A15 15 0 0 0 12 9z';
+  I.star = 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z';
   I.prev = 'M6 5h2v14H6zm3.5 7L19 5v14z';
   I.next = 'M16 5h2v14h-2zM5 5l9.5 7L5 19z';
   I.pause = 'M7 5h4v14H7zm6 0h4v14h-4z';
@@ -109,22 +110,24 @@
 
   /* ---------------- BLUETOOTH ---------------- */
   P.bt = function (el) {
-    el.innerHTML = '<div class="pn-head"><div class="seg btSeg wide"><button data-s="calls" class="on">' + NC.svg('call') + 'CALLS</button><button data-s="music">' + NC.svg('music') + 'BT MUSIC</button></div></div>' +
+    el.innerHTML = '<div class="pn-head"><div class="seg btSeg wide"><button data-s="fast" class="on">' + NC.svg('star') + 'FAST</button><button data-s="calls">' + NC.svg('call') + 'CALLS</button><button data-s="music">' + NC.svg('music') + 'MUSIC</button></div></div>' +
       '<div class="bt-dev"><i></i><span class="btName">Not connected</span></div><div class="bt-pages grow"></div>';
-    var pages = q(el, '.bt-pages'), sub = 'calls', lastHist = '', callsEl, musicEl, callEl;
+    var pages = q(el, '.bt-pages'), SUBS = ['fast', 'calls', 'music'], sub = 'fast', lastHist = '', lastFast = '', fastEl, callsEl, musicEl, callEl;
     pages.style.display = 'flex'; pages.style.flexDirection = 'column';
-    pages.innerHTML = '<div class="bt-calls grow"><div class="calls scrolly grow"></div><div class="row-c bt-actions">' +
+    pages.innerHTML = '<div class="bt-fast scrolly lowswipe grow"></div><div class="bt-calls hidden grow"><div class="calls scrolly lowswipe grow"></div><div class="row-c bt-actions">' +
       '<button class="ib" data-a="pad">' + NC.svg('keypad') + '</button><button class="ib" data-a="book">' + NC.svg('contacts') + '</button><button class="ib" data-a="redial">' + NC.svg('redial') + '</button><button class="ib" data-a="app">' + NC.svg('bt') + '</button></div></div>' +
       '<div class="bt-music hidden grow"><div class="np-top"><div class="np-art">' + NC.svg('music') + '</div><div class="np-meta"><div class="np-t btT">—</div><div class="np-a btA">Phone audio</div><div class="np-app">BLUETOOTH AUDIO</div></div></div>' +
       '<div class="row-c" style="margin-top:2.4rem"><button class="ib" data-m="prev">' + NC.svg('prev') + '</button><button class="ib big btPlay" data-m="toggle">' + playIcons() + '</button><button class="ib" data-m="next">' + NC.svg('next') + '</button></div></div>' +
       '<div class="bt-incall hidden in-call grow"><div class="st icS">CALLING</div><div class="who icW"></div><div class="num icN"></div><div class="tm icT">0:00</div>' +
       '<div class="row-c"><button class="ib big green icAns hidden" data-c="answer">' + NC.svg('call') + '</button><button class="ib big red" data-c="hangup">' + NC.svg('hang') + '</button></div></div>';
-    callsEl = q(el, '.bt-calls'); musicEl = q(el, '.bt-music'); callEl = q(el, '.bt-incall');
-    function setSub(s) { sub = s; NC.$$('.btSeg button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.s === s); }); }
+    fastEl = q(el, '.bt-fast'); callsEl = q(el, '.bt-calls'); musicEl = q(el, '.bt-music'); callEl = q(el, '.bt-incall');
+    function setSub(s) { sub = s; NC.$$('.btSeg button', el).forEach(function (b) { b.classList.toggle('on', b.dataset.s === s); }); if (NC.tick) NC.tick(true); }
     el.addEventListener('click', function (e) {
       var b = e.target.closest('button'), c = e.target.closest('.call');
+      if (c && c._long) { c._long = false; return; }
       if (c) { NC.phone.call(c.dataset.num, c.dataset.name); return; }
       if (!b) return;
+      if (b.dataset.fi != null) { if (b._long) b._long = false; else NC.fast.tap(+b.dataset.fi); return; }
       if (b.dataset.s) setSub(b.dataset.s);
       if (b.dataset.a === 'pad') NC.phone.open('pad');
       if (b.dataset.a === 'book') NC.phone.open('book');
@@ -133,7 +136,12 @@
       if (b.dataset.m) NC.call('btCmd', 'music_' + b.dataset.m);
       if (b.dataset.c) NC.call('btCmd', b.dataset.c);
     });
-    NC.swipeH(pages, function (dir) { setSub(dir < 0 ? 'music' : 'calls'); });
+    NC.swipeH(pages, function (dir) { setSub(SUBS[NC.clamp(SUBS.indexOf(sub) - dir, 0, SUBS.length - 1)]); });
+    // hold a fast call to change it; hold a recent call to save it as a fast call
+    NC.longPress(fastEl, '.fc', function (b) { b._long = true; NC.fast.edit(+b.dataset.fi); });
+    NC.longPress(callsEl, '.call', function (c) { c._long = true; NC.fast.add(c.dataset.name, c.dataset.num); });
+    // first name on one line, the rest under it; whatever doesn't fit ends in …
+    function fcName(s) { var m = /^(\S+)\s+(.+)$/.exec(String(s).trim()); return m ? '<span>' + NC.esc(m[1]) + '</span><span>' + NC.esc(m[2]) + '</span>' : '<span>' + NC.esc(s) + '</span>'; }
     function rel(day, time) { return (day || '') + (time ? '  ' + time : ''); }
     return function (st) {
       var bt = st.bt || {}, conn = bt.state >= 1 && bt.ok !== false && bt.name;
@@ -141,6 +149,16 @@
       q(el, '.btName').textContent = conn ? bt.name : bt.ok === false ? 'Bluetooth service unavailable' : 'No phone connected';
       var inCall = bt.call && bt.call.state > 0;
       callEl.classList.toggle('hidden', !inCall);
+      fastEl.classList.toggle('hidden', inCall || sub !== 'fast');
+      var fk = JSON.stringify(NC.S.fast);
+      if (fk !== lastFast) {
+        lastFast = fk; var fh = '';
+        for (var fi = 0; fi < 10; fi++) {
+          var fc = NC.S.fast[fi] || {};
+          fh += '<button class="fc' + (fc.num ? '' : ' empty') + '" data-fi="' + fi + '">' + (fc.num ? fcName(fc.n || fc.num) : '<span>+</span>') + '</button>';
+        }
+        fastEl.innerHTML = fh;
+      }
       callsEl.classList.toggle('hidden', inCall || sub !== 'calls');
       musicEl.classList.toggle('hidden', inCall || sub !== 'music');
       if (inCall) {
@@ -168,23 +186,33 @@
   /* ---------------- NOW PLAYING ---------------- */
   P.nowplaying = function (el) {
     el.innerHTML = head('NOW PLAYING', '<span class="chip npChip">—</span>') +
-      '<div class="np-top"><div class="np-art">' + NC.svg('music') + '</div><div class="np-meta"><div class="np-t">Nothing playing</div><div class="np-a">Tap MUSIC to start</div><div class="prog"><i></i></div><div class="times"><span class="npPos">0:00</span> / <span class="npDur">0:00</span></div></div></div>' +
+      '<div class="np-top"><div class="np-art">' + NC.svg('music') + '</div><div class="np-meta"><div class="np-t">Nothing playing</div><div class="np-a">Tap MUSIC to start</div></div><div class="np-bar"><div class="prog"><i></i></div><div class="times"><span class="npPos">0:00</span> / <span class="npDur">0:00</span></div></div></div>' +
       '<canvas class="vizc grow"></canvas>' +
       '<div class="np-browse hidden grow"><div class="nb-head"><button class="ib sm nbBack">' + NC.svg('back') + '</button><span class="nb-title">FOLDERS</span><button class="ib sm nbClose">' + NC.svg('close') + '</button></div><div class="nb-list scrolly"></div></div>' +
       '<div class="row-c np-ctl"><button class="ib" data-cmd="prev">' + NC.svg('prev') + '</button><button class="ib big npPlay" data-cmd="toggle">' + playIcons() + '</button><button class="ib" data-cmd="next">' + NC.svg('next') + '</button><button class="ib npBrowse" title="Folders">' + NC.svg('folder') + '</button></div>';
     NC.viz.attach(q(el, '.vizc'), function () { var s = NC.S.viz.style; return s === 'ring' ? 'mirror' : s; });
     /* ---- folder browsing (Poweramp and other players that share their library; the visualizer hides meanwhile) ---- */
-    var nb = q(el, '.np-browse'), nbList = q(el, '.nb-list'), stack = [], bPkg = '';
+    var nb = q(el, '.np-browse'), nbList = q(el, '.nb-list'), stack = [], bPkg = '', autoDir = false;
     function browsePkg() { var m = NC.st.media || {}, p = m.pkg || ''; return p && p.indexOf('spotify') < 0 ? p : (NC.S.music.offline || p); }
     function browseOpen(on) { nb.classList.toggle('hidden', !on); q(el, '.vizc').classList.toggle('hidden', on); el.classList.toggle('browsing', on); }
     function browseGo(id, title) { nbList.innerHTML = '<div class="muted nb-wait">Loading…</div>'; q(el, '.nb-title').textContent = title || 'FOLDERS'; NC.call('browse', bPkg, id || ''); }
+    function foldersIn(items) {
+      var dirs = items.filter(function (it) { return it.dir; });
+      function find(re, k) { return dirs.filter(function (it) { return re.test(String(it[k] || '').trim()); })[0]; }
+      return find(/^(folders|φάκελοι)$/i, 't') || find(/^(folders|φάκελοι)/i, 't') || find(/(^|[\/:.])folders?([\/?]|$)/i, 'id');
+    }
     NC.on('native:browse', function (r) {
       if (!r || r.pkg !== bPkg || nb.classList.contains('hidden')) return;
       if (r.error) {
         var why = r.error === 'nobrowse' || r.error === 'refused' ? NC.appLabel(bPkg) + ' doesn\'t share its folders with other apps' : r.error === 'noplayer' ? 'Start a player first' : 'Nothing here';
         nbList.innerHTML = '<div class="muted nb-wait">' + NC.esc(why) + '</div>'; return;
       }
-      if (r.root) stack = [{ id: r.id, t: 'FOLDERS' }];
+      if (r.root) {
+        stack = [{ id: r.id, t: 'LIBRARY' }]; q(el, '.nb-title').textContent = 'LIBRARY';
+        // opening the browser goes straight into the player's "Folders" (back still reaches the full library)
+        var fd = autoDir && foldersIn(r.items || []); autoDir = false;
+        if (fd) { stack.push({ id: fd.id, t: fd.t }); browseGo(fd.id, fd.t); return; }
+      }
       q(el, '.nbBack').style.visibility = stack.length > 1 ? 'visible' : 'hidden';
       nbList.innerHTML = (r.items || []).map(function (it) {
         return '<div class="nb-it' + (it.dir ? ' dir' : '') + '" data-id="' + NC.esc(it.id) + '" data-dir="' + (it.dir ? 1 : 0) + '" data-t="' + NC.esc(it.t) + '"><i>' + NC.svg(it.dir ? 'folder' : 'note') + '</i><div><b>' + NC.esc(it.t) + '</b>' + (it.s ? '<small>' + NC.esc(it.s) + '</small>' : '') + '</div></div>';
@@ -202,12 +230,18 @@
         if (!nb.classList.contains('hidden')) { browseOpen(false); return; }
         bPkg = browsePkg();
         if (bPkg.indexOf('spotify') >= 0) { NC.toast('music', 'Spotify can\'t be browsed', 'Spotify only shares its library with approved apps — Poweramp works', 'a', { ms: 5000 }); return; }
-        stack = []; browseOpen(true); browseGo('', 'FOLDERS'); return;
+        stack = []; autoDir = true; browseOpen(true); browseGo('', 'FOLDERS'); return;
       }
       if (b && b.classList.contains('nbClose')) { browseOpen(false); return; }
       if (b && b.classList.contains('nbBack')) { if (stack.length > 1) { stack.pop(); var top = stack[stack.length - 1]; browseGo(top.id, top.t); } return; }
       if (b && b.dataset.cmd) NC.media.cmd(b.dataset.cmd);
       else if (e.target.closest('.np-art, .np-meta')) NC.music.open();   // Spotify if online, else the offline player
+    });
+    // swipe left / right: next / previous track (not while the folder list is open)
+    NC.swipeH(el, function (dir) {
+      if (el.classList.contains('browsing')) return;
+      var c = dir < 0 ? 'next' : 'prev', b = q(el, '[data-cmd="' + c + '"]');
+      NC.media.cmd(c); b.classList.add('hit'); setTimeout(function () { b.classList.remove('hit'); }, 350);
     });
     var lastArt = '';
     return function (st) {

@@ -296,7 +296,7 @@
     if (a === 'obdDisconnect') NC.call('obdDisconnect');
     if (a.indexOf('obdUse:') === 0) { var p = a.slice(7).split('|'); S().obd.addr = p[0]; S().obd.name = p[1]; NC.save(); render(); NC.obd.connect(); }
     if (a === 'scAdd') pickApp('ADD SHORTCUT', function (pkg) { var sc = S().shortcuts; if (sc.length >= 6) sc.pop(); sc.push({ t: 'app', pkg: pkg }); NC.save(); NC.emit('rebuild'); render(); });
-    if (a === 'reset') NC.confirm('Reset all settings?', 'Colours, panels, presets, key mappings and alerts go back to defaults.', 'RESET', function () { NC.resetSettings(); NC.emit('rebuild'); pushKeys(); render(); });
+    if (a === 'reset') NC.confirm('Reset all settings?', 'Colours, panels, presets, fast calls, key mappings and alerts go back to defaults.', 'RESET', function () { NC.resetSettings(); NC.emit('rebuild'); pushKeys(); render(); });
     if (a === 'learn') {
       var cap = $('#learnCap'); cap.textContent = 'PRESS…'; cap.classList.add('learn'); NC.call('keyLearn', '1');
       learnCb = function (code) { cap.classList.remove('learn'); cap.textContent = code; if (!S().keys.map[code]) S().keys.map[code] = 'none'; NC.save(); pushKeys(); setTimeout(render, 600); };
