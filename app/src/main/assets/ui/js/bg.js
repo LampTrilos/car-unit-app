@@ -11,20 +11,27 @@
   /* Anything that doesn't move is shown as a plain image under the canvas (#bgStill), never as canvas content:
      the PX5's GPU sometimes shows a canvas blank for a frame — the whole wallpaper flashed black. Now only the
      moving bits (embers, a scrolling grid) live on the canvas. */
-  var stillKey = '', still = null, off = null;
+  var stillKey = '', still = null, off = null, live = true;
   function setStill(key, canvas) {
     if (key === stillKey) return;
-    stillKey = key; still = still || document.getElementById('bgStill');
-    if (!still) return;
-    try { still.style.backgroundImage = 'url(' + canvas.toDataURL('image/jpeg', 0.92) + ')'; } catch (e) { }
+    stillKey = key;
+    still = still || NC.stillLayer(document.getElementById('bgStill'), 'image/jpeg');
+    still.show(canvas);
   }
-  function clearStill() { if (stillKey) { stillKey = ''; if (still) still.style.backgroundImage = ''; } }
+  function clearStill() { if (stillKey) { stillKey = ''; if (still) still.clear(); } }
+  /* the canvas only exists while something moves; otherwise it is shrunk to nothing so the GPU drops it */
+  function canvasLive(on) {
+    if (on === live) return;
+    live = on;
+    if (on) { cv.style.visibility = ''; } else { cv.width = cv.height = 1; cv.style.visibility = 'hidden'; }
+  }
 
   var twT = 0;
   function frame(dt) {
-    var f = NC.fitCanvas(cv);
+    var f = NC.screenPx();
     if (f.w !== W || f.h !== H) { W = f.w; H = f.h; dirty = true; }
     var moving = (NC.S.motionGrid && NC.bg.speed > 1 && NC.S.perf !== 'lite') || (NC.wall && NC.wall.animated());
+    if (moving) { canvasLive(true); NC.fitCanvas(cv); }
     twT += dt;
     if (!moving && !dirty) return;   // a still background is drawn once: repainting the full-screen canvas made old GPUs flicker
     if (moving) z = (z + dt * NC.bg.speed / 36) % 1;
@@ -33,6 +40,7 @@
     var wst = NC.wall && NC.wall.still(W, H);
     if (wst) {
       setStill('w|' + wst.key, wst.cv);
+      if (!moving) { canvasLive(false); return; }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
       NC.wall.overlay(ctx, W, H, dt);
       return;
@@ -41,7 +49,7 @@
       off = off || document.createElement('canvas'); off.width = W; off.height = H;
       var real = ctx; ctx = off.getContext('2d'); paint(); ctx = real;
       setStill('t|' + W + 'x' + H + '|' + (stillN++), off);
-      ctx.clearRect(0, 0, W, H);
+      canvasLive(false);
       return;
     }
     clearStill();

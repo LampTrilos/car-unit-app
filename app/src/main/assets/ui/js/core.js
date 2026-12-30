@@ -237,6 +237,40 @@
     return { w: w, h: h, dpr: dpr };
   };
 
+  /* ---------- still layers ----------
+     Full-screen canvases are what the PX5's GPU keeps corrupting (black frames, coloured speckles all over the screen
+     when the layout changes). Whatever doesn't animate is drawn off-screen and shown as a plain image instead.
+     The new image is decoded before it replaces the old one, so a redraw never flashes. */
+  NC.stillLayer = function (el, type) {
+    var url = null, serial = 0;
+    function put(u, n) {
+      var im = new Image();
+      im.onload = function () {
+        if (n !== serial) { if (u.indexOf('blob:') === 0) URL.revokeObjectURL(u); return; }
+        el.style.backgroundImage = 'url(' + u + ')';
+        if (url && url.indexOf('blob:') === 0) { var old = url; setTimeout(function () { URL.revokeObjectURL(old); }, 1000); }
+        url = u;
+      };
+      im.src = u;
+    }
+    return {
+      show: function (canvas) {
+        var n = ++serial;
+        try {
+          if (canvas.toBlob && window.URL && URL.createObjectURL) {
+            canvas.toBlob(function (b) { if (b) put(URL.createObjectURL(b), n); }, type || 'image/png', 0.92);
+          } else put(canvas.toDataURL(type || 'image/png', 0.92), n);
+          return true;
+        } catch (e) { return false; }
+      },
+      clear: function () { serial++; el.style.backgroundImage = ''; if (url && url.indexOf('blob:') === 0) URL.revokeObjectURL(url); url = null; }
+    };
+  };
+  NC.screenPx = function () {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    return { w: Math.max(1, Math.round(window.innerWidth * dpr)), h: Math.max(1, Math.round(window.innerHeight * dpr)), dpr: dpr };
+  };
+
   /* ---------- frame scheduler respecting perf mode ---------- */
   var tasks = [], lastT = 0;
   NC.frame = function (fn) { tasks.push(fn); };

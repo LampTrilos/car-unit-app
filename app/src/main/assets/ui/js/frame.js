@@ -11,8 +11,23 @@
     c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
     c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
   }
+  /* drawn off-screen and shown as an image (see NC.stillLayer); the on-screen canvas is only a fallback */
+  var buf = null, layer = null, asImage = true;
   function draw() {
-    var f = NC.fitCanvas(cv), s = f.dpr, g = NC.geo, C = NC.col, k = NC.glowK();
+    if (!asImage) { drawTo(cv, NC.fitCanvas(cv)); return; }
+    var f = NC.screenPx();
+    buf = buf || document.createElement('canvas');
+    if (buf.width !== f.w || buf.height !== f.h) { buf.width = f.w; buf.height = f.h; }
+    var realCv = cv; drawTo(buf, f); cv = realCv;
+    layer = layer || NC.stillLayer(document.getElementById('frameStill'), 'image/png');
+    if (!layer.show(buf)) { asImage = false; cv.style.display = ''; draw(); }
+  }
+  function drawTo(target, f) {
+    var tctx = target.getContext('2d'), keep = ctx; ctx = tctx;
+    try { paint(f); } finally { ctx = keep; }
+  }
+  function paint(f) {
+    var s = f.dpr, g = NC.geo, C = NC.col, k = NC.glowK();
     var c = ctx; c.setTransform(s, 0, 0, s, 0, 0); c.clearRect(0, 0, g.W, g.H);
     var cx = g.cx, cy = g.cy, rad = g.H * 0.05, leather = NC.tex.is('leather'), wall = NC.wall && NC.wall.active(), dual = !!NC.S.colors.dual;
     var sideCol = function (i) { return dual && i === 0 ? C.a : C.p; };
@@ -134,7 +149,7 @@
     c.strokeStyle = gl; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, g.Rd, Math.PI * 1.32, Math.PI * 1.68); c.stroke();
   }
   NC.frameLayer = {
-    init: function (c) { cv = c; ctx = cv.getContext('2d'); draw(); NC.on('resize', draw); NC.on('look', draw); NC.on('frame', draw); },
+    init: function (c) { cv = c; ctx = cv.getContext('2d'); cv.width = cv.height = 1; cv.style.display = 'none'; draw(); NC.on('resize', draw); NC.on('look', draw); NC.on('frame', draw); },
     redraw: function () { if (cv) draw(); }
   };
 })();
