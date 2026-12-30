@@ -368,15 +368,27 @@
 
   /* ================= trip computer ================= */
   NC.trip = { drive: { dist: 0, time: 0, fuel: 0, max: 0, start: Date.now() }, A: NC.load('tripA', { dist: 0, time: 0, fuel: 0, max: 0, since: Date.now() }), drivingFor: 0 };
-  var lastTrip = Date.now(), tripSave = 0;
+  var lastTrip = Date.now(), tripSave = 0, lastD = null;
   function tripTick() {
     var now = Date.now(), dt = Math.min(5, (now - lastTrip) / 1000); lastTrip = now;
     var spd = NC.speedNow(), T = NC.trip, dd = spd / 3600 * dt, moving = spd > 2, running = NC.st.obd.state === 'live' && NC.st.obd.rpm > 400;
+    // distance comes from the GPS counter in the background service; the old speed-based sum is only a fallback
+    var D = NC.st.gps.drive;
+    if (D) {
+      if (!lastD || lastD.id !== D.id) {
+        var kept = D.id ? NC.load('driveFuel', { id: 0 }) : { id: 0 }, same = kept.id === D.id && D.id;
+        if (same) { T.drive.fuel += kept.fuel || 0; T.drive.max = Math.max(T.drive.max, kept.max || 0); }
+        else if (lastD && lastD.id) { T.drive.fuel = 0; T.drive.max = 0; }
+        dd = 0;
+      } else dd = Math.max(0, D.m - lastD.m) / 1000;
+      lastD = { id: D.id, m: D.m };
+    }
     [T.drive, T.A].forEach(function (t) {
       t.dist += dd; if (moving || running) t.time += dt; t.fuel += NC.eng.lph / 3600 * dt; t.max = Math.max(t.max, spd);
     });
+    if (D) { T.drive.dist = D.m / 1000; T.drive.time = D.s; }
     T.drivingFor = moving ? T.drivingFor + dt : Math.max(0, T.drivingFor - dt * 0.2);
-    if (now - tripSave > 15000) { tripSave = now; NC.store('tripA', T.A); }
+    if (now - tripSave > 15000) { tripSave = now; NC.store('tripA', T.A); if (D && D.id) NC.store('driveFuel', { id: D.id, fuel: T.drive.fuel, max: T.drive.max }); }
   }
   function tripOverlay() {
     var T = NC.trip, g = NC.st.gps;

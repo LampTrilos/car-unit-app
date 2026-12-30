@@ -88,7 +88,7 @@
     vizEnable: function () { return '1'; },
     gps: function () {
       var s = t(), spd = speedAt(s);
-      return JSON.stringify({ ok: true, fix: true, spd: spd, brg: (40 + s * 2) % 360, alt: 142 + 20 * Math.sin(s / 30), lat: 37.9838, lon: 23.7275, acc: 4, ts: Date.now() });
+      return JSON.stringify({ ok: true, fix: true, spd: spd, brg: (40 + s * 2) % 360, alt: 142 + 20 * Math.sin(s / 30), lat: 37.9838, lon: 23.7275, acc: 4, ts: Date.now(), drive: { id: 1, m: 12400 + s * 12, s: 1500 + s } });
     },
     obd: function () {
       if (obdState !== 'live') return JSON.stringify({ state: obdState, msg: '' });

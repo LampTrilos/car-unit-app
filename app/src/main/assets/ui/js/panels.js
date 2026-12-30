@@ -304,7 +304,7 @@
       q(el, '.wxI').innerHTML = NC.wxIcon(w && w.code, w ? w.isDay : 1);
       q(el, '.wxT').textContent = w && w.temp != null ? Math.round(w.temp) + '°' : '--°';
       q(el, '.wxC').textContent = (NC.S.wxCity || (w && w.city) || 'Weather') + (w && w.desc ? ' · ' + w.desc : '');
-      q(el, '.tD').textContent = T.dist.toFixed(1); q(el, '.tTm').textContent = NC.fmtHM(T.time);
+      q(el, '.tD').textContent = T.dist < 100 ? T.dist.toFixed(1) : Math.round(T.dist); q(el, '.tTm').textContent = NC.fmtHM(T.time);
       q(el, '.tAs').textContent = T.time > 30 ? Math.round(T.dist / (T.time / 3600)) : '--';
       q(el, '.tAc').textContent = T.dist > 0.3 && T.fuel > 0 ? (T.fuel / T.dist * 100).toFixed(1) : '--.-';
       var g = st.gps || {}; q(el, '.tHd').textContent = g.fix ? NC.compass(g.brg) + ' ' + Math.round(g.brg) + '°' : 'NO GPS';

@@ -37,7 +37,7 @@
   };
 
   D.clock = function (el) {
-    el.innerHTML = '<canvas class="full secCv"></canvas><div class="ctr"><div class="clk">--:--</div><div class="clk-s"></div><div class="clk-d"></div><div class="clk-w"><span class="wi"></span><span class="wt"></span></div></div>';
+    el.innerHTML = '<canvas class="full secCv"></canvas><div class="ctr"><div class="clk">--:--</div><div class="clk-s"></div><div class="clk-d"></div><div class="clk-t"></div><div class="clk-w"><span class="wi"></span><span class="wt"></span></div></div>';
     var cv = q(el, '.secCv'), ctx = cv.getContext('2d');
     NC.frame(function () {
       if (NC.dialCur !== 'clock') return;
@@ -58,6 +58,7 @@
       q(el, '.clk').textContent = NC.clockStr(d);
       q(el, '.clk-s').textContent = NC.dayPart(d).toUpperCase();
       q(el, '.clk-d').textContent = NC.dateStr(d);
+      var T = NC.trip.drive; q(el, '.clk-t').innerHTML = (T.dist < 100 ? T.dist.toFixed(1) : Math.round(T.dist)) + '<small>km</small><i>·</i>' + NC.fmtHM(T.time);
       q(el, '.wi').innerHTML = NC.wxIcon(w && w.code, w ? w.isDay : 1);
       q(el, '.wt').textContent = (w && w.temp != null ? Math.round(w.temp) + '°C  ' : '') + (NC.S.wxCity || (w && w.city) || '');
     };

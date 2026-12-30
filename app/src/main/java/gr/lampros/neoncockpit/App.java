@@ -57,6 +57,7 @@ public class App extends Application {
         keys.register();
         keys.loadFromPrefs();
         car.start();             // PX5: keys + active-source info from the Microntek car service
+        gps.startDrive();
         gps.start();
         media.start();
 

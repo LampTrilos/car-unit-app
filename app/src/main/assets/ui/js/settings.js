@@ -55,6 +55,7 @@
     return sec('PAGES', list, 'Swipe the centre circle left/right to switch. Long-press it to jump here.') +
       sec('SMART AUTO', row('Smart auto-switch', 'Next turn while guiding · speed while driving · clock when parked', tog('dial.auto')) +
         row('After a manual swipe, wait', '', num('dial.holdMin', 1, 1, 30, 'm')) + row('Show clock after parked for', '', num('dial.parkSec', 15, 15, 600, 's'))) +
+      sec('DRIVE COUNTER', row('New drive after a stop of', 'Shorter stops continue the distance and time under the date', num('trip.stopMin', 5, 5, 240, 'm'))) +
       sec('SPEEDOMETER', row('Scale maximum', '', num('gauge.max', 20, 140, 260, 'k')) + row('Speed limits to cycle', 'Tap the sign on the dial to cycle', '<input class="txt" data-limits value="' + S().limits.join(', ') + '">'));
   };
   R.halves = function () {

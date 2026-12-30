@@ -713,3 +713,8 @@ body.has-wall .fc:not(.empty){background:rgba(0,0,0,.35)}
 .ts-radio.multi .ts-ps{line-height:1.05}
 .ts-radio.multi .ts-rt{line-height:1.05;margin-top:0;max-height:2.15em}
 .ts-radio.multi .ts-rt.three{max-height:3.2em}
+
+/* clock page: distance and driving time since the car started, under the date */
+.clk-t{font-size:4.2rem;font-weight:700;line-height:1.1;margin-top:.6rem;color:rgb(var(--a));white-space:nowrap}
+.clk-t small{font-size:.65em;font-weight:600;margin-left:.4rem}
+.clk-t i{font-style:normal;margin:0 .8rem;color:rgba(var(--tx),.5)}

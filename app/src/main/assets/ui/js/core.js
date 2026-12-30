@@ -117,6 +117,7 @@
     halves: { L: ['radio', 'nowplaying', 'nav', 'shortcuts'], R: ['bt', 'engine', 'trip', 'nowplaying'], li: 0, ri: 0 },
     /* centre dial pages + smart auto */
     dial: { pages: ['speed', 'clock', 'nav', 'engine', 'music'], idx: 0, auto: true, holdMin: 2, parkSec: 45 },
+    trip: { stopMin: 30 },   // the drive counter continues after stops shorter than this
     music: { pkg: 'com.spotify.music', offline: 'com.microntek.music', checkNet: true },
     radio: {
       pkg: 'com.microntek.radio', bgStart: true,
